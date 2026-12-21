@@ -10,6 +10,7 @@ import app.gubindpi.utility.getCmdArgs
 import app.gubindpi.utility.getCmdEnable
 import app.gubindpi.utility.getStringNotNull
 import app.gubindpi.utility.shellSplit
+import app.gubindpi.utility.strategyNetworkKey
 
 sealed interface ByeDpiProxyPreferences {
     companion object {
@@ -18,16 +19,6 @@ sealed interface ByeDpiProxyPreferences {
                 true -> ByeDpiProxyCmdPreferences(preferences, context)
                 false -> ByeDpiProxyUIPreferences(preferences)
             }
-    }
-}
-
-private fun currentNetworkKey(context: Context): String {
-    val cm = context.getSystemService(android.net.ConnectivityManager::class.java)
-    val caps = cm?.getNetworkCapabilities(cm.activeNetwork)
-    return when {
-        caps?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) == true -> "wifi"
-        caps?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) == true -> "mobile"
-        else -> "other"
     }
 }
 
@@ -69,7 +60,7 @@ class ByeDpiProxyCmdPreferences(val args: Array<String>) : ByeDpiProxyPreference
     constructor(preferences: SharedPreferences, context: Context) : this(
         parseCmdToArguments(
             context,
-            preferences.getStringNotNull("gubin_strategy_${currentNetworkKey(context)}", preferences.getCmdArgs()),
+            preferences.getStringNotNull("gubin_strategy_${strategyNetworkKey(context)}", preferences.getCmdArgs()),
             preferences.getStringNotNull("byedpi_proxy_ip", "127.0.0.1"),
             preferences.getStringNotNull("byedpi_proxy_port", "1080"),
         )

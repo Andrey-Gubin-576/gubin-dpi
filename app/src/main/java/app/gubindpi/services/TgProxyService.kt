@@ -1,6 +1,5 @@
 package app.gubindpi.services
 
-import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -11,6 +10,9 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.util.Log
+import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
+import androidx.core.content.edit
 import app.gubindpi.R
 import app.gubindpi.activities.MainActivity
 import app.gubindpi.core.NativeProxy
@@ -20,17 +22,26 @@ class TgProxyService : Service() {
         const val ACTION_START = "app.gubindpi.tg.START"
         const val ACTION_STOP = "app.gubindpi.tg.STOP"
         const val ACTION_STATUS = "app.gubindpi.tg.STATUS"
+        private const val TAG = "GubinTelegram"
         private const val CHANNEL = "gubin_tg_proxy"
         private const val NOTIFICATION_ID = 1444
+        private const val MAX_START_RETRIES = 15
+        private const val RETRY_DELAY_MS = 200L
 
         fun start(context: Context) {
-            val i = Intent(context, TgProxyService::class.java).setAction(ACTION_START)
-            if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(i) else context.startService(i)
+            val intent = Intent(context, TgProxyService::class.java).setAction(ACTION_START)
+            ContextCompat.startForegroundService(context, intent)
         }
+
         fun stop(context: Context) {
             context.startService(Intent(context, TgProxyService::class.java).setAction(ACTION_STOP))
         }
     }
+
+    private val nativeLock = Any()
+    @Volatile private var startGeneration = 0L
+    private var startWorker: Thread? = null
+    private var startWorkerGeneration = -1L
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -38,53 +49,143 @@ class TgProxyService : Service() {
         super.onCreate()
         NativeProxy.initialize(this)
         System.loadLibrary("tg_ws_proxy_jni")
-        val manager = getSystemService(NotificationManager::class.java)
-        if (Build.VERSION.SDK_INT >= 26) manager.createNotificationChannel(
-            NotificationChannel(CHANNEL, "Telegram WS прокси", NotificationManager.IMPORTANCE_LOW))
+        val manager = ContextCompat.getSystemService(this, NotificationManager::class.java)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            manager?.createNotificationChannel(
+                NotificationChannel(CHANNEL, getString(R.string.tg_proxy_notification_channel), NotificationManager.IMPORTANCE_LOW)
+            )
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> {
-                try { NativeProxy.nativeStop() } catch (e: Exception) { Log.w("GubinTelegram", "stop", e) }
-                getSharedPreferences("gubin_tg_proxy", MODE_PRIVATE).edit().putBoolean("running", false).apply()
-                stopForeground(STOP_FOREGROUND_REMOVE)
-                stopSelf(startId)
+                getSharedPreferences("gubin_tg_proxy", MODE_PRIVATE).edit {
+                    putBoolean("gubin_tg_proxy_enabled", false)
+                    putBoolean("running", false)
+                    remove("link")
+                    remove("error")
+                }
+                synchronized(nativeLock) {
+                    startGeneration++
+                    NativeProxy.nativeStop()
+                }
+                sendBroadcast(Intent(ACTION_STATUS).setPackage(packageName).putExtra("running", false))
+                stopForegroundCompat()
+                stopSelfResult(startId)
+            }
+            ACTION_START, null -> {
+                getSharedPreferences("gubin_tg_proxy", MODE_PRIVATE).edit {
+                    putBoolean("gubin_tg_proxy_enabled", true)
+                    remove("error")
+                }
+                startForegroundCompat()
+                queueNativeStart(startId)
             }
             else -> {
-                startForegroundCompat()
-                if (!NativeProxy.nativeIsRunning()) {
-                    val args = "--host 127.0.0.1 --port 1444 --link-ip 127.0.0.1 --dc-ip 2:149.154.167.220 --dc-ip 4:149.154.167.220 --default-domains --quiet"
-                    Thread({
-                        try {
-                            val error = NativeProxy.nativeStart(args)
-                            if (error != null) {
-                                getSharedPreferences("gubin_tg_proxy", MODE_PRIVATE).edit()
-                                    .putBoolean("running", false).putString("error", error).apply()
-                                sendBroadcast(Intent(ACTION_STATUS).setPackage(packageName)
-                                    .putExtra("running", false).putExtra("error", error))
-                                stopSelf(startId)
-                            }
-                        } catch (e: Exception) {
-                            Log.e("GubinTelegram", "failed to start", e)
-                            stopSelf(startId)
-                        }
-                    }, "gubin-tg-start").start()
-                }
+                stopSelfResult(startId)
             }
         }
         return START_NOT_STICKY
     }
 
+    override fun onDestroy() {
+        synchronized(nativeLock) {
+            startGeneration++
+            try {
+                NativeProxy.nativeStop()
+            } catch (e: Exception) {
+                Log.w(TAG, "stop during service destruction", e)
+            }
+        }
+        super.onDestroy()
+    }
+
+    private fun queueNativeStart(startId: Int) {
+        synchronized(nativeLock) {
+            if (NativeProxy.nativeIsRunning()) return
+            if (startWorker?.isAlive == true && startWorkerGeneration == startGeneration) return
+
+            val generation = ++startGeneration
+            startWorkerGeneration = generation
+            startWorker = Thread({ runNativeStart(generation, startId) }, "gubin-tg-start").apply { start() }
+        }
+    }
+
+    private fun runNativeStart(generation: Long, startId: Int) {
+        val args = "--host 127.0.0.1 --port 1444 --link-ip 127.0.0.1 --dc-ip 2:149.154.167.220 --dc-ip 4:149.154.167.220 --default-domains --quiet"
+        repeat(MAX_START_RETRIES + 1) { attempt ->
+            val error = synchronized(nativeLock) {
+                if (generation != startGeneration ||
+                    !getSharedPreferences("gubin_tg_proxy", MODE_PRIVATE).getBoolean("gubin_tg_proxy_enabled", false)
+                ) return
+                if (NativeProxy.nativeIsRunning()) return
+                NativeProxy.nativeStart(args)
+            }
+
+            if (error == null) return
+            if (error.contains("still stopping", ignoreCase = true) && attempt < MAX_START_RETRIES) {
+                try {
+                    Thread.sleep(RETRY_DELAY_MS)
+                } catch (_: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    return
+                }
+                return@repeat
+            }
+            failStart(generation, startId, error)
+            return
+        }
+        failStart(generation, startId, "Telegram proxy is still stopping; try again")
+    }
+
+    private fun failStart(generation: Long, startId: Int, error: String) {
+        synchronized(nativeLock) {
+            if (generation != startGeneration) return
+            getSharedPreferences("gubin_tg_proxy", MODE_PRIVATE).edit {
+                putBoolean("running", false)
+                remove("link")
+                putString("error", error)
+            }
+            sendBroadcast(Intent(ACTION_STATUS).setPackage(packageName)
+                .putExtra("running", false).putExtra("error", error))
+        }
+        android.os.Handler(mainLooper).post {
+            if (generation == startGeneration) {
+                stopForegroundCompat()
+                stopSelfResult(startId)
+            }
+        }
+    }
+
     private fun startForegroundCompat() {
-        val open = PendingIntent.getActivity(this, 1444, Intent(this, MainActivity::class.java),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val notification = Notification.Builder(this, CHANNEL)
+        val open = PendingIntent.getActivity(
+            this,
+            NOTIFICATION_ID,
+            Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val notification = NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("gubin-dpi · Telegram WS")
-            .setContentText("Локальный прокси 127.0.0.1:1444")
-            .setContentIntent(open).setOngoing(true).setCategory(Notification.CATEGORY_SERVICE).build()
-        if (Build.VERSION.SDK_INT >= 34) startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-        else startForeground(NOTIFICATION_ID, notification)
+            .setContentTitle(getString(R.string.tg_proxy_notification_title))
+            .setContentText(getString(R.string.tg_proxy_notification_text))
+            .setContentIntent(open)
+            .setOngoing(true)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .build()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        } else {
+            startForeground(NOTIFICATION_ID, notification)
+        }
+    }
+
+    private fun stopForegroundCompat() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+        } else {
+            @Suppress("DEPRECATION")
+            stopForeground(true)
+        }
     }
 }

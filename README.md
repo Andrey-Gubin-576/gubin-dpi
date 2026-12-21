@@ -20,7 +20,7 @@ VPN-режим использует Android `VpnService` только для л�
 ./gradlew assembleRelease
 ```
 
-Неподписанные APK появятся в `app/build/outputs/apk/release/`: universal-вариант и отдельные ABI-варианты. Для пересборки Rust JNI-библиотек на Linux/macOS с Android NDK:
+APK появятся в `app/build/outputs/apk/release/`: universal-вариант и отдельные ABI-варианты. Без переменных подписи Gradle выдаёт неподписанные APK; локально подписать их можно, передав `GUBIN_RELEASE_STORE_FILE`, `GUBIN_RELEASE_STORE_PASSWORD`, `GUBIN_RELEASE_KEY_ALIAS` и `GUBIN_RELEASE_KEY_PASSWORD` через окружение. Секреты не храните в Git и не передавайте через аргументы командной строки. Для пересборки Rust JNI-библиотек на Linux/macOS с Android NDK:
 
 ```bash
 ./scripts/build-tg-ws-android.sh

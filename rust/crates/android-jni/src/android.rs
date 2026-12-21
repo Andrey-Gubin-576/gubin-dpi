@@ -127,9 +127,7 @@ pub extern "system" fn Java_app_gubindpi_core_NativeProxy_nativeStop<'caller>(
 }
 
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_app_gubindpi_core_NativeProxy_nativeIsRunning<
-    'caller,
->(
+pub extern "system" fn Java_app_gubindpi_core_NativeProxy_nativeIsRunning<'caller>(
     mut unowned_env: EnvUnowned<'caller>,
     class: JClass<'caller>,
 ) -> jboolean {

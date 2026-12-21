@@ -492,7 +492,7 @@ static int try_set_tls_timer(struct poolhd *pool,
         }
         ssize_t end = val->tls_rec_size - val->tls_rec_pos;
         if (end <= 0)  {
-            LOG(LOG_E, "invalid record size: %zd\n", val->tls_rec_size);
+            LOG(LOG_E, "invalid record size: %d\n", val->tls_rec_size);
             return -1;
         }
         if (pos + end > n) end = n - pos;
@@ -800,8 +800,9 @@ ssize_t udp_hook(struct eval *val,
         char *buffer, ssize_t n, const union sockaddr_u *dst)
 {
 #ifdef ANDROID_APP
-    if (g_gubin_block_quic && dst && dst->sa.sa_family == AF_INET
-            && dst->in.sin_port == htons(443)) {
+    if (g_gubin_block_quic && dst
+            && ((dst->sa.sa_family == AF_INET && dst->in.sin_port == htons(443))
+                || (dst->sa.sa_family == AF_INET6 && dst->in6.sin6_port == htons(443)))) {
         return n;
     }
 #endif

@@ -139,7 +139,7 @@
     </string>
     <string name="test_process">Checking %1$d/%2$d</string>
     <string name="test_proxy_error">Proxy error. Test stopped</string>
-    <string name="test_good_cmds">Commands with more than 50% success probability</string>
+    <string name="test_good_cmds" formatted="false">Commands with more than 50% success probability</string>
     <string name="test_complete">Test completed</string>
     <string name="test_complete_info">Tap on a command to copy or apply it</string>
     <string name="test_cmd_connect">Apply and run</string>
@@ -246,4 +246,18 @@
     <string name="file_picker_unavailable">The device has no system file picker. Grant the app file access to continue.</string>
     <string name="grant_access">Grant access</string>
     <string name="storage_access_not_granted">File access was not granted</string>
+    <string name="quic_block_label">Block QUIC (UDP/443)</string>
+    <string name="tg_proxy_title">Telegram WS proxy</string>
+    <string name="tg_proxy_subtitle">Independent from VPN · 127.0.0.1:1444</string>
+    <string name="tg_proxy_open">Open in Telegram</string>
+    <string name="tg_proxy_copy">Copy link</string>
+    <string name="tg_proxy_starting">Starting… · 127.0.0.1:1444</string>
+    <string name="tg_proxy_disabled">Off · 127.0.0.1:1444</string>
+    <string name="tg_proxy_running">Running · 127.0.0.1:1444 · VPN independent</string>
+    <string name="tg_proxy_error">Startup error · %1$s</string>
+    <string name="tg_proxy_connecting">Connecting… · 127.0.0.1:1444</string>
+    <string name="tg_proxy_link_copied">Proxy link copied</string>
+    <string name="tg_proxy_notification_title">gubin-dpi · Telegram WS</string>
+    <string name="tg_proxy_notification_text">Local proxy 127.0.0.1:1444</string>
+    <string name="tg_proxy_notification_channel">Telegram WS proxy</string>
 </resources>

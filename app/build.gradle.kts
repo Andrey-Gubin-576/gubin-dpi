@@ -18,8 +18,8 @@ android {
         minSdk = 21
         //noinspection OldTargetApi
         targetSdk = 34
-        versionCode = 1830
-        versionName = "1.8.3"
+        versionCode = 1840
+        versionName = "1.8.4"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -33,8 +33,25 @@ android {
         viewBinding = true
     }
 
+    val releaseStoreFile = System.getenv("GUBIN_RELEASE_STORE_FILE")
+    val releaseStorePassword = System.getenv("GUBIN_RELEASE_STORE_PASSWORD")
+    val releaseKeyAlias = System.getenv("GUBIN_RELEASE_KEY_ALIAS")
+    val releaseKeyPassword = System.getenv("GUBIN_RELEASE_KEY_PASSWORD")
+    if (!releaseStoreFile.isNullOrBlank() && !releaseStorePassword.isNullOrBlank()
+        && !releaseKeyAlias.isNullOrBlank() && !releaseKeyPassword.isNullOrBlank()) {
+        signingConfigs.create("releaseLocal") {
+            storeFile = file(releaseStoreFile)
+            storePassword = releaseStorePassword
+            keyAlias = releaseKeyAlias
+            keyPassword = releaseKeyPassword
+        }
+    }
+
     buildTypes {
         release {
+            if (signingConfigs.findByName("releaseLocal") != null) {
+                signingConfig = signingConfigs.getByName("releaseLocal")
+            }
             buildConfigField("String", "VERSION_NAME",  "\"${defaultConfig.versionName}\"")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             isMinifyEnabled = false

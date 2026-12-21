@@ -246,4 +246,18 @@
     <string name="file_picker_unavailable">На устройстве отсутствует системный выбор файлов. Для продолжения предоставьте приложению доступ к файлам.</string>
     <string name="grant_access">Предоставить доступ</string>
     <string name="storage_access_not_granted">Доступ к файлам не предоставлен</string>
+    <string name="quic_block_label" translatable="false">Блокировать QUIC (UDP/443)</string>
+    <string name="tg_proxy_title" translatable="false">Telegram WS-прокси</string>
+    <string name="tg_proxy_subtitle" translatable="false">Отдельно от VPN · 127.0.0.1:1444</string>
+    <string name="tg_proxy_open" translatable="false">Открыть в Telegram</string>
+    <string name="tg_proxy_copy" translatable="false">Копировать ссылку</string>
+    <string name="tg_proxy_starting" translatable="false">Запуск… · 127.0.0.1:1444</string>
+    <string name="tg_proxy_disabled" translatable="false">Выключен · 127.0.0.1:1444</string>
+    <string name="tg_proxy_running" translatable="false">Работает · 127.0.0.1:1444 · VPN независимо</string>
+    <string name="tg_proxy_error" translatable="false">Ошибка запуска · %1$s</string>
+    <string name="tg_proxy_connecting" translatable="false">Подключается… · 127.0.0.1:1444</string>
+    <string name="tg_proxy_link_copied" translatable="false">Ссылка прокси скопирована</string>
+    <string name="tg_proxy_notification_title" translatable="false">gubin-dpi · Telegram WS</string>
+    <string name="tg_proxy_notification_text" translatable="false">Локальный прокси 127.0.0.1:1444</string>
+    <string name="tg_proxy_notification_channel" translatable="false">Telegram WS прокси</string>
 </resources>

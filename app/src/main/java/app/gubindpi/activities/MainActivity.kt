@@ -1,6 +1,5 @@
 package app.gubindpi.activities
 
-import android.annotation.SuppressLint
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -9,7 +8,6 @@ import android.net.Uri
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.net.VpnService
-import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import android.view.Menu
@@ -26,6 +24,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
+import androidx.core.net.toUri
 import androidx.lifecycle.lifecycleScope
 import app.gubindpi.R
 import app.gubindpi.data.*
@@ -166,27 +165,31 @@ class MainActivity : BaseActivity() {
             }
         }
         val tgPrefs = getSharedPreferences("gubin_tg_proxy", MODE_PRIVATE)
-        binding.tgProxySwitch!!.isChecked = tgPrefs.getBoolean("running", false)
+        val tgEnabled = tgPrefs.getBoolean("gubin_tg_proxy_enabled", tgPrefs.getBoolean("running", false))
+        if (!tgEnabled && tgPrefs.getBoolean("running", false)) {
+            tgPrefs.edit { putBoolean("running", false); remove("link") }
+            TgProxyService.stop(this)
+        }
+        binding.tgProxySwitch!!.isChecked = tgEnabled
         binding.tgProxySwitch!!.setOnCheckedChangeListener { _, enabled ->
-            tgPrefs.edit().putBoolean("gubin_tg_proxy_enabled", enabled).apply()
+            tgPrefs.edit { putBoolean("gubin_tg_proxy_enabled", enabled) }
             if (enabled) {
-                tgPrefs.edit().remove("error").apply()
+                tgPrefs.edit { remove("error") }
                 TgProxyService.start(this)
-                binding.tgProxyStatus!!.text = "Запуск… · 127.0.0.1:1444"
+                binding.tgProxyStatus!!.text = getString(R.string.tg_proxy_starting)
             } else {
                 TgProxyService.stop(this)
-                binding.tgProxyStatus!!.text = "Выключен · 127.0.0.1:1444"
+                binding.tgProxyStatus!!.text = getString(R.string.tg_proxy_disabled)
+                binding.tgOpenButton!!.isEnabled = false
+                binding.tgCopyButton!!.isEnabled = false
             }
         }
         binding.tgOpenButton!!.setOnClickListener { openTelegramProxyLink() }
         binding.tgCopyButton!!.setOnClickListener { copyTelegramProxyLink() }
         val tgFilter = IntentFilter(TgProxyService.ACTION_STATUS)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) registerReceiver(tgReceiver, tgFilter, RECEIVER_NOT_EXPORTED)
-        else registerReceiver(tgReceiver, tgFilter)
+        ContextCompat.registerReceiver(this, tgReceiver, tgFilter, ContextCompat.RECEIVER_NOT_EXPORTED)
         refreshTelegramControls()
-        if (tgPrefs.getBoolean("gubin_tg_proxy_enabled", false) && !tgPrefs.getBoolean("running", false)) {
-            TgProxyService.start(this)
-        }
+        if (tgEnabled) TgProxyService.start(this)
 
         historyUtils = HistoryUtils(this)
 
@@ -196,12 +199,7 @@ class MainActivity : BaseActivity() {
             addAction(FAILED_BROADCAST)
         }
 
-        @SuppressLint("UnspecifiedRegisterReceiverFlag")
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            registerReceiver(receiver, intentFilter, RECEIVER_EXPORTED)
-        } else {
-            registerReceiver(receiver, intentFilter)
-        }
+        ContextCompat.registerReceiver(this, receiver, intentFilter, ContextCompat.RECEIVER_NOT_EXPORTED)
 
         binding.statusButtonCard.setOnClickListener {
             binding.statusButtonCard.isClickable = false
@@ -388,28 +386,35 @@ class MainActivity : BaseActivity() {
         if (!::binding.isInitialized) return
         val prefs = getSharedPreferences("gubin_tg_proxy", MODE_PRIVATE)
         val running = prefs.getBoolean("running", false)
-        if (binding.tgProxySwitch!!.isChecked != running) {
+        val enabled = prefs.getBoolean("gubin_tg_proxy_enabled", running)
+        if (binding.tgProxySwitch!!.isChecked != enabled) {
             binding.tgProxySwitch!!.setOnCheckedChangeListener(null)
-            binding.tgProxySwitch!!.isChecked = running
-            binding.tgProxySwitch!!.setOnCheckedChangeListener { _, enabled ->
-                prefs.edit().putBoolean("gubin_tg_proxy_enabled", enabled).apply()
-                if (enabled) TgProxyService.start(this) else TgProxyService.stop(this)
+            binding.tgProxySwitch!!.isChecked = enabled
+            binding.tgProxySwitch!!.setOnCheckedChangeListener { _, checked ->
+                prefs.edit { putBoolean("gubin_tg_proxy_enabled", checked) }
+                if (checked) {
+                    prefs.edit { remove("error") }
+                    TgProxyService.start(this)
+                } else {
+                    TgProxyService.stop(this)
+                }
             }
         }
+        val error = prefs.getString("error", null).orEmpty().take(90)
         binding.tgProxyStatus!!.text = when {
-            running -> "Работает · 127.0.0.1:1444 · VPN независимо"
-            !prefs.getString("error", null).isNullOrBlank() -> "Ошибка запуска · ${prefs.getString("error", "")!!.take(90)}"
-            prefs.getBoolean("gubin_tg_proxy_enabled", false) -> "Подключается… · 127.0.0.1:1444"
-            else -> "Выключен · 127.0.0.1:1444"
+            running -> getString(R.string.tg_proxy_running)
+            error.isNotBlank() -> getString(R.string.tg_proxy_error, error)
+            enabled -> getString(R.string.tg_proxy_connecting)
+            else -> getString(R.string.tg_proxy_disabled)
         }
-        val hasLink = !prefs.getString("link", null).isNullOrBlank()
+        val hasLink = running && !prefs.getString("link", null).isNullOrBlank()
         binding.tgOpenButton!!.isEnabled = hasLink
         binding.tgCopyButton!!.isEnabled = hasLink
     }
 
     private fun localTelegramLink(): String? {
         val raw = getSharedPreferences("gubin_tg_proxy", MODE_PRIVATE).getString("link", null) ?: return null
-        val secret = Uri.parse(raw).getQueryParameter("secret") ?: return null
+        val secret = raw.toUri().getQueryParameter("secret") ?: return null
         return Uri.Builder().scheme("tg").authority("proxy")
             .appendQueryParameter("server", "127.0.0.1")
             .appendQueryParameter("port", "1444")
@@ -419,9 +424,9 @@ class MainActivity : BaseActivity() {
     private fun openTelegramProxyLink() {
         val local = localTelegramLink() ?: return
         try {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(local)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            startActivity(Intent(Intent.ACTION_VIEW, local.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         } catch (_: Exception) {
-            val secret = Uri.parse(local).getQueryParameter("secret") ?: return
+            val secret = local.toUri().getQueryParameter("secret") ?: return
             val fallback = Uri.Builder().scheme("https").authority("t.me").appendPath("proxy")
                 .appendQueryParameter("server", "127.0.0.1").appendQueryParameter("port", "1444")
                 .appendQueryParameter("secret", secret).build()
@@ -432,7 +437,7 @@ class MainActivity : BaseActivity() {
     private fun copyTelegramProxyLink() {
         val link = localTelegramLink() ?: return
         (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Telegram WS proxy", link))
-        Toast.makeText(this, "Ссылка скопирована", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, R.string.tg_proxy_link_copied, Toast.LENGTH_SHORT).show()
     }
 
     private fun start() {

@@ -370,15 +370,7 @@ class TestService : Service() {
         }
     }
 
-    private fun strategyNetworkKey(): String {
-        val cm = getSystemService(android.net.ConnectivityManager::class.java)
-        val caps = cm?.getNetworkCapabilities(cm.activeNetwork)
-        return when {
-            caps?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) == true -> "wifi"
-            caps?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) == true -> "mobile"
-            else -> "other"
-        }
-    }
+    private fun strategyNetworkKey(): String = strategyNetworkKey(applicationContext)
 
     private fun loadSettings(requestedCommands: List<String>?): TestSettings {
         val prefs = getPreferences()
@@ -391,10 +383,10 @@ class TestService : Service() {
         }
         val host = prefs.getStringNotNull("byedpi_proxy_ip", "127.0.0.1")
         val port = prefs.getIntStringNotNull("byedpi_proxy_port", 1080)
-        val delaySec = prefs.getIntStringNotNull("byedpi_proxytest_delay", 1).coerceAtLeast(0)
-        val requestsCount = prefs.getIntStringNotNull("byedpi_proxytest_requests", 5).coerceAtLeast(3)
-        val requestTimeout = prefs.getLongStringNotNull("byedpi_proxytest_timeout", 5).coerceAtLeast(1)
-        val requestLimit = prefs.getIntStringNotNull("byedpi_proxytest_limit", 20).coerceAtLeast(1)
+        val delaySec = prefs.getIntStringNotNull("byedpi_proxytest_delay", 1).coerceIn(0, 120)
+        val requestsCount = prefs.getIntStringNotNull("byedpi_proxytest_requests", 5).coerceIn(3, 20)
+        val requestTimeout = prefs.getLongStringNotNull("byedpi_proxytest_timeout", 5).coerceIn(1, 120)
+        val requestLimit = prefs.getIntStringNotNull("byedpi_proxytest_limit", 20).coerceIn(1, 64)
         DomainListUtils.syncLists(this)
         return TestSettings(DomainListUtils.getActiveDomains(this).toList(), commands, host, port,
             delaySec, requestsCount, requestTimeout, requestLimit)
