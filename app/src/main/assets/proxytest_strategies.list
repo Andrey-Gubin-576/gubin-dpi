@@ -1,0 +1,6 @@
+# RU TCP/TLS presets; QUIC is separately selectable. Avoid TCP fake-UDP counters.
+-X -Kt,h -At,r,s -s1 -s3+s -s6+s -s9+s -s12+s -s15+s -s20+s -s30+s
+-X -Kt,h -At,r,s -o1 -s3+s -s6+s -s9+s -s12+s -s15+s -s20+s -r-5+se
+-X -Kt,h -At,r,s -d1 -s3+s -s6+s -s9+s -s12+s -s15+s -s20+s -s30+s
+-X -Kt,h -At,r,s -r1+s -r3+s -s1 -s3+s -s6+s -s9+s -s12+s -s15+s
+-X -Kt,h -At,r,s -s1 -d3+s -s5+s -s8+s -s12+s -s20+s -s30+s

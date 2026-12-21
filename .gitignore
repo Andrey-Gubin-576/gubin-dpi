@@ -1,0 +1,33 @@
+# OS / IDE
+.DS_Store
+.idea/
+.kotlin/
+*.iml
+
+# Gradle outputs and local SDK config
+.gradle/
+build/
+app/build/
+local.properties
+
+# Rust build outputs
+/rust/target/
+
+# Android native build outputs
+/captures/
+.externalNativeBuild/
+.cxx/
+
+# Keep required prebuilt Telegram JNI libraries in source control.
+app/src/main/jniLibs/*
+!app/src/main/jniLibs/arm64-v8a/
+!app/src/main/jniLibs/armeabi-v7a/
+app/src/main/jniLibs/arm64-v8a/*
+app/src/main/jniLibs/armeabi-v7a/*
+!app/src/main/jniLibs/arm64-v8a/libtg_ws_proxy_jni.so
+!app/src/main/jniLibs/armeabi-v7a/libtg_ws_proxy_jni.so
+
+# Local signing material and user-specific artifacts
+*.jks
+*-KEYSTORE.txt
+local.properties
