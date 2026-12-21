@@ -30,13 +30,7 @@ VPN-режим использует Android `VpnService` только для л�
 
 ## Готовые подписанные APK
 
-В этой рабочей сборке подписанные файлы лежат рядом с проектом:
-
-- `/home/user/gubin-dpi.apk` — universal APK для обоих ABI;
-- `/home/user/gubin-dpi-arm64-v8a.apk` — только ARM64;
-- `/home/user/gubin-dpi-armeabi-v7a.apk` — только ARMv7.
-
-Все три пакета используют один сертификат подписи. Закрытый keystore и пароль сохранены **вне проекта** в `/home/user/gubin-dpi-release.jks` и `/home/user/gubin-dpi-KEYSTORE.txt`; не добавляйте их в GitHub.
+Подписанные установочные пакеты публикуются во вкладке [GitHub Releases](https://github.com/Andrey-Gubin-576/gubin-dpi/releases): universal APK для обоих ABI и отдельные варианты для ARM64 и ARMv7. Все три пакета используют один сертификат подписи. Закрытый keystore и пароль нельзя добавлять в GitHub; сохраните резервную копию ключа в безопасном месте, чтобы подписывать им будущие обновления.
 
 ## Состав и лицензии
 
