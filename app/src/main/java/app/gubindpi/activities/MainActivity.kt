@@ -307,7 +307,11 @@ class MainActivity : BaseActivity() {
             requestBatteryOptimization()
         }
 
-        if (!TestService.isRunning && getPreferences().getBoolean("auto_connect", false) &&
+        if (savedInstanceState == null && !TestService.isRunning) {
+            // Run the complete strategy scan once for each cold app launch. Activity recreation
+            // (rotation/process restoration) has a saved state and must not start a duplicate.
+            TestService.start(this)
+        } else if (!TestService.isRunning && getPreferences().getBoolean("auto_connect", false) &&
             appStatus.first != AppStatus.Running) {
             this.start()
         }

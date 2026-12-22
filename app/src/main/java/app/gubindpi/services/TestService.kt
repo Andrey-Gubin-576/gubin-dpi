@@ -182,6 +182,7 @@ class TestService : Service() {
             var currentStrategy: StrategyResult? = null
             var prepared = false
             var failed = false
+            var resumeMode: Mode? = null
             val strategies = mutableListOf<StrategyResult>()
             val stopWatcher = launch {
                 try {
@@ -204,6 +205,8 @@ class TestService : Service() {
                 }
                 strategies.addAll(options.commands.map { StrategyResult(command = it) })
                 prepared = true
+                resumeMode = ServiceManager.modeBeforeTest(this@TestService)
+                    ?: getPreferences().takeIf { it.getBoolean("auto_connect", false) }?.mode()
                 getPreferences().edit(commit = true) { putBoolean("is_test_running", true) }
                 publish(strategies, 0)
                 ServiceManager.waitStop()
@@ -285,6 +288,13 @@ class TestService : Service() {
                         strategies = results,
                         failed = failed,
                     ) else previous.copy(failed = failed)
+                    resumeMode?.let { mode ->
+                        try {
+                            ServiceManager.start(applicationContext, mode)
+                        } catch (e: Exception) {
+                            Log.e(TAG, "Failed to restore connection after proxy test", e)
+                        }
+                    }
                 }
             }
         }

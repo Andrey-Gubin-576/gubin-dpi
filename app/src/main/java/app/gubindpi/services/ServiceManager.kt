@@ -84,6 +84,14 @@ object ServiceManager {
         scope.launch { restore(app) }
     }
 
+    suspend fun modeBeforeTest(context: Context): Mode? {
+        val app = context.applicationContext as Application
+        return withContext(Dispatchers.Main.immediate) {
+            restore(app, force = true)
+            session?.takeIf { !it.stopping }?.mode
+        }
+    }
+
     suspend fun handleAction(context: Context, action: String, mode: Mode, sourcePid: Int = 0) {
         val app = context.applicationContext as Application
         withContext(Dispatchers.Main.immediate) {
@@ -192,9 +200,9 @@ object ServiceManager {
         }
     }
 
-    private fun restore(app: Application) {
+    private fun restore(app: Application, force: Boolean = false) {
         application = app
-        if (session != null || TestService.isRunning) return
+        if (session != null || (TestService.isRunning && !force)) return
         val running = NativeEngine.running(app)
         if (running == null) {
             app.stopService(Intent(app, ByeDpiVpnService::class.java))
