@@ -113,7 +113,7 @@ class TgProxyService : Service() {
     }
 
     private fun runNativeStart(generation: Long, startId: Int) {
-        val args = "--host 127.0.0.1 --port 1444 --link-ip 127.0.0.1 --dc-ip 2:149.154.167.220 --dc-ip 4:149.154.167.220 --default-domains --quiet"
+        val args = "--host 127.0.0.1 --port 1444 --link-ip 127.0.0.1 --dc-ip 2:149.154.167.220 --dc-ip 4:149.154.167.220 --default-domains"
         repeat(MAX_START_RETRIES + 1) { attempt ->
             val error = synchronized(nativeLock) {
                 if (generation != startGeneration ||

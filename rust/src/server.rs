@@ -383,6 +383,9 @@ pub async fn run_with_listen(
         env!("CARGO_PKG_VERSION")
     );
     info!("  Listening on   {}", bound_addr);
+    // Never send proxy credentials to Android logcat. The desktop CLI may
+    // still show the generated secret to its local operator.
+    #[cfg(not(target_os = "android"))]
     if !config.transparent {
         info!("  Secret:        {}", config.primary_secret());
     }
@@ -505,6 +508,7 @@ pub async fn run_with_listen(
         max_connections, fd_limit
     );
     info!("{}", "=".repeat(60));
+    #[cfg(not(target_os = "android"))]
     if !config.transparent {
         let link_host = config.link_host();
         info!("  Telegram proxy link (use this on all devices):");

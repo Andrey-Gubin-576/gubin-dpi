@@ -31,7 +31,10 @@ SRCDIR := $(LOCAL_PATH)/src
 include $(CLEAR_VARS)
 include $(LOCAL_PATH)/build.mk
 LOCAL_MODULE    := hev-socks5-tunnel
-LOCAL_SRC_FILES := $(patsubst $(SRCDIR)/%,src/%,$(SRCFILES))
+# The app exposes its own updated JNI bridge from app/src/main/cpp/hev-jni.c.
+# Do not compile the upstream legacy bridge, which registers obsolete
+# TProxyStartService/TProxyStopService names and aborts System.loadLibrary().
+LOCAL_SRC_FILES := $(patsubst $(SRCDIR)/%,src/%,$(filter-out $(SRCDIR)/hev-jni.c,$(SRCFILES)))
 LOCAL_C_INCLUDES := \
 	$(LOCAL_PATH)/src \
 	$(LOCAL_PATH)/src/misc \

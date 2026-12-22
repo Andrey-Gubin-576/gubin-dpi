@@ -1,44 +1,84 @@
-# gubin-dpi для Android
+# gubin-dpi
 
-Android-приложение для локального обхода DPI-блокировок и отдельного WebSocket-прокси Telegram. Идентификатор приложения: `app.gubindpi`; название в Android: **gubin-dpi**.
+Android-приложение для обхода DPI-фильтрации и отдельный локальный WebSocket-прокси для Telegram. Пакет Android: `app.gubindpi`.
 
-## Возможности
+## Что умеет приложение
 
-- **DPI-обход через VPN** на устройстве: локальные ByeDPI и hev SOCKS5 tunnel, IPv4 DNS mapping, IPv4 DoH-резолвер с системным DNS fallback.
-- **Адаптация стратегий**: тестирует активные списки YouTube, реальные `googlevideo`-хосты и Discord по пять запросов на домен, сохраняет лучший завершившийся вариант отдельно для Wi‑Fi/мобильной сети.
-- **QUIC**: по умолчанию UDP/443 пропускается напрямую; отдельный переключатель может блокировать UDP/443, чтобы клиент перешёл на TCP. Остальной UDP проходит через SOCKS5, в том числе голосовой трафик Discord.
-- **Telegram WS-прокси** запускается/останавливается независимо от VPN на `127.0.0.1:1444`; кнопки формируют ссылку для Telegram и копируют её.
-- Пакеты для `arm64-v8a` и `armeabi-v7a`; все ELF-сегменты нативных библиотек собраны с выравниванием 16 КБ.
+- Запускает локальный DPI-прокси вместе с HEV SOCKS5 tunnel через Android `VpnService`.
+- Позволяет проверять и применять стратегии для YouTube и Discord; результаты могут зависеть от Wi-Fi/мобильной сети и оператора.
+- Даёт отдельную настройку блокировки UDP/443 (QUIC), чтобы совместимые приложения могли перейти на TCP. Другой UDP-трафик обрабатывается отдельно.
+- Запускает Telegram MTProto-over-WebSocket-прокси независимо от VPN. По умолчанию он слушает только loopback (`127.0.0.1:1444`) и предназначен для использования на том же устройстве.
+- Содержит нативные компоненты для `arm64-v8a` и `armeabi-v7a`.
 
-VPN-режим использует Android `VpnService` только для локальной маршрутизации: приложение не является удалённым VPN, не шифрует весь интернет-трафик и не скрывает внешний IP. DPI-десинхронизация не обходит блокировку, установленную только по IP/маршруту (например, строгий белый список). Результат зависит от оператора, региона, типа сети и текущих правил фильтрации.
+Обход DPI не решает проблемы, вызванные недоступностью IP-адреса или маршрута, строгими IP-блокировками, неисправностью сети либо ограничениями самого сервиса. Результат зависит от оператора, региона, типа подключения и текущих правил фильтрации.
 
-## Сборка
+## Установка
 
-Требуются JDK 21, Android SDK Platform 36, Android Build Tools 36, NDK `27.0.12077973`, CMake `3.22.1` и Rust toolchain из `rust/rust-toolchain.toml` (для пересборки Telegram JNI). Готовые `libtg_ws_proxy_jni.so` для двух Android ABI включены в `app/src/main/jniLibs/`; hev-библиотека собирается Gradle/NDK в `build/generated/jniLibs/`.
+Откройте [GitHub Releases](https://github.com/Andrey-Gubin-576/gubin-dpi/releases) и скачайте APK, соответствующий устройству:
+
+- **Universal** — проще всего установить; содержит обе поддерживаемые ABI.
+- **ARM64** (`arm64-v8a`) — для большинства современных Android-устройств.
+- **ARMv7** (`armeabi-v7a`) — для 32-битных ARM-устройств.
+
+Android может попросить разрешить установку приложения из выбранного источника. Устанавливайте только APK из официального раздела Releases этого репозитория.
+
+## Сборка из исходников
+
+### Требования
+
+- JDK 21.
+- Android SDK Platform 36 и Build Tools 36.
+- Android NDK `27.0.12077973`.
+- CMake `3.22.1` (компонент Android SDK).
+- Для пересборки Telegram JNI из Rust: toolchain и Android targets из [`rust/rust-toolchain.toml`](rust/rust-toolchain.toml).
+
+Установить компоненты SDK можно через `sdkmanager`:
 
 ```bash
-./gradlew assembleRelease
+sdkmanager "platforms;android-36" "build-tools;36.0.0" \\
+  "ndk;27.0.12077973" "cmake;3.22.1"
 ```
 
-APK появятся в `app/build/outputs/apk/release/`: universal-вариант и отдельные ABI-варианты. Без переменных подписи Gradle выдаёт неподписанные APK; локально подписать их можно, передав `GUBIN_RELEASE_STORE_FILE`, `GUBIN_RELEASE_STORE_PASSWORD`, `GUBIN_RELEASE_KEY_ALIAS` и `GUBIN_RELEASE_KEY_PASSWORD` через окружение. Секреты не храните в Git и не передавайте через аргументы командной строки. Для пересборки Rust JNI-библиотек на Linux/macOS с Android NDK:
+Настройте `ANDROID_HOME` (или `ANDROID_SDK_ROOT`) на каталог Android SDK и используйте JDK 21.
+
+### Команды
+
+```bash
+# Debug-сборка
+./gradlew assembleDebug
+
+# Release-сборка
+./gradlew assembleRelease
+
+# Проверки Android
+./gradlew testDebugUnitTest lint
+```
+
+Gradle собирает HEV SOCKS5 tunnel для обеих ABI. Готовые Telegram JNI-библиотеки находятся в `app/src/main/jniLibs/`; для их пересборки на Linux/macOS используйте:
 
 ```bash
 ./scripts/build-tg-ws-android.sh
 ```
 
-Скрипт требует установленный Rust Android toolchain и `ANDROID_NDK_HOME` (или `ANDROID_NDK_ROOT`/`ANDROID_HOME`). Для обычной пересборки Gradle Rust-компиляция не нужна, пока используются включённые JNI-библиотеки.
+Скрипт требует toolchain, цели Android из `rust/rust-toolchain.toml` и переменную `ANDROID_NDK_HOME` (либо `ANDROID_NDK_ROOT`/`ANDROID_HOME`). Android APK после сборки находятся в `app/build/outputs/apk/`.
 
-## Готовые подписанные APK
+## Диагностика
 
-Подписанные установочные пакеты публикуются во вкладке [GitHub Releases](https://github.com/Andrey-Gubin-576/gubin-dpi/releases): universal APK для обоих ABI и отдельные варианты для ARM64 и ARMv7. Все три пакета используют один сертификат подписи. Закрытый keystore и пароль нельзя добавлять в GitHub; сохраните резервную копию ключа в безопасном месте, чтобы подписывать им будущие обновления.
+### VPN сразу останавливается
 
-## Состав и лицензии
+Проверьте, что система разрешила VPN-подключение приложению. Ошибка JNI в старых сборках могла возникать из-за несовпадения нативного HEV-моста с методом Kotlin `TProxyService`; в исправлении устаревший upstream JNI-файл исключён из сборки, используется мост приложения. Если проблема повторяется в свежей сборке, укажите версию приложения, модель устройства и версию Android.
 
-- Основа Android-приложения основана на ByeByeDPI Android; см. `LICENSE` и исходные уведомления.
+### Telegram подключается, но медиа загружается медленно или не загружается
+
+Проблема может зависеть от доступности дата-центра Telegram и маршрута WS-прокси. Проверьте, повторяется ли она на Wi-Fi и мобильной сети.
+
+Telegram-прокси работает отдельно от VPN; успешный запуск VPN сам по себе не подтверждает, что WS-прокси и маршрут медиа работают.
+
+## Используемые проекты и лицензии
+
+- Android-основа/ориентир: [ByeByeDPI](https://github.com/romanvht/ByeByeDPI).
 - DPI-движок: [hufrea/byedpi](https://github.com/hufrea/byedpi).
-- VPN SOCKS5 tunnel: [heiher/hev-socks5-tunnel](https://github.com/heiher/hev-socks5-tunnel).
-- Telegram WS bridge: [valnesfjord/tg-ws-proxy-rs](https://github.com/valnesfjord/tg-ws-proxy-rs), Rust-исходники находятся в `rust/`.
+- SOCKS5 tunnel: [heiher/hev-socks5-tunnel](https://github.com/heiher/hev-socks5-tunnel).
+- Telegram WS bridge: [valnesfjord/tg-ws-proxy-rs](https://github.com/valnesfjord/tg-ws-proxy-rs); Rust-исходники находятся в [`rust/`](rust/).
 
-## Проверка и ограничения тестирования
-
-Release APK проверен `apksigner`, содержит `libbyedpi.so`, `libhev-socks5-tunnel.so` и `libtg_ws_proxy_jni.so` для обеих архитектур; ELF LOAD alignment — `0x4000`. В среде сборки нет Android-эмулятора с `/dev/kvm` и нет доступа к мобильным сетям российских операторов, поэтому реальную работу стратегий на конкретном ISP/регионе необходимо проверить на устройстве.
+См. [`LICENSE`](LICENSE) и лицензионные уведомления в исходниках и сторонних компонентах.
