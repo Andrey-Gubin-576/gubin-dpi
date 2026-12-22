@@ -14,10 +14,11 @@ Display name: `gubin-dpi`
 ## Validation status
 
 - Rust formatting passed and all 100 Rust unit tests passed using the toolchain pinned in `rust/rust-toolchain.toml`.
-- Android unit tests passed. Full debug lint (`lintAnalyzeDebug`) did not finish in this environment. Release assembly completed after excluding the stalled `lintVitalAnalyzeRelease`/`lintVitalReportRelease` checks.
+- Android unit tests passed. Full debug lint (`lintAnalyzeDebug`) did not finish in this environment; full lint remains outstanding.
 - HEV libraries were freshly linked for `arm64-v8a` and `armeabi-v7a`. Checks of both outputs confirmed there is no `JNI_OnLoad` and no stale `TProxyStartService`/`TProxyStopService` registration.
 - Telegram JNI libraries were rebuilt for both Android ABIs.
-- Release APKs were built as version `1.8.5` (version code `1850`) for universal, `arm64-v8a`, and `armeabi-v7a`. The local release keystore credentials were unavailable to the final build, so the installable APK copies in `artifacts/` are signed with the Android debug key, not the release key. Their APK signatures and package/version metadata were verified. They are for testing only and cannot update an install signed with the production key.
-- Production-key-signed APKs are not available; release signing must be rerun with the configured release keystore credentials. The full lint checks are also still outstanding.
+- The GitHub release workflow builds universal, `arm64-v8a`, and `armeabi-v7a` APKs, checks package version `1.8.5` / code `1850`, and verifies APK signatures before publishing.
+- APKs in this release use a newly generated signing key because the previous keystore password was unavailable. **They cannot be installed as an update over a build signed with the previous key.** Uninstall the old app before installing 1.8.5; uninstalling may remove app-local data. Keep this release key for all future updates.
+- Real-device installation and Telegram media delivery have not yet been confirmed.
 
-The user-provided vivo I2405 log confirmed the JNI method mismatch as the cause of VPN startup failure. Telegram WS itself reported that it was listening. The attached log contained no session/media routing lines because logging was disabled, so media delivery still needs a post-update on-device check. No message content is logged; route logs may include Telegram DCs, hostnames, and IP addresses.
+The user-provided vivo I2405 log confirmed the JNI method mismatch as the cause of VPN startup failure. Telegram WS itself reported that it was listening. The attached log contained no session/media routing lines because logging was disabled, so media delivery still needs a post-update on-device check.
