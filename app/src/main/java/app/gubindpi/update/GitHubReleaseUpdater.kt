@@ -101,7 +101,7 @@ internal object GitHubReleaseUpdater {
         try {
             val status = connection.responseCode
             if (status !in 200..299) throw IOException("APK download failed (HTTP $status)")
-            val totalBytes = connection.contentLengthLong
+            val totalBytes = connection.contentLength.toLong()
             if (totalBytes > MAX_APK_BYTES) throw IOException("APK is larger than the allowed limit")
 
             var received = 0L
