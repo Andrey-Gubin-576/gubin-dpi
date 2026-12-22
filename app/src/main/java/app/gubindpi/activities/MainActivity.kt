@@ -176,16 +176,25 @@ class MainActivity : BaseActivity() {
             if (enabled) {
                 tgPrefs.edit { remove("error") }
                 TgProxyService.start(this)
-                binding.tgProxyStatus!!.text = getString(R.string.tg_proxy_starting)
+                binding.tgProxyStatus!!.text = getString(
+                    R.string.tg_proxy_starting,
+                    TgProxySettings.port(tgPrefs)
+                )
             } else {
                 TgProxyService.stop(this)
-                binding.tgProxyStatus!!.text = getString(R.string.tg_proxy_disabled)
+                binding.tgProxyStatus!!.text = getString(
+                    R.string.tg_proxy_disabled,
+                    TgProxySettings.port(tgPrefs)
+                )
                 binding.tgOpenButton!!.isEnabled = false
                 binding.tgCopyButton!!.isEnabled = false
             }
         }
         binding.tgOpenButton!!.setOnClickListener { openTelegramProxyLink() }
         binding.tgCopyButton!!.setOnClickListener { copyTelegramProxyLink() }
+        binding.tgSettingsButton!!.setOnClickListener {
+            startActivity(Intent(this, TgProxySettingsActivity::class.java))
+        }
         val tgFilter = IntentFilter(TgProxyService.ACTION_STATUS)
         ContextCompat.registerReceiver(this, tgReceiver, tgFilter, ContextCompat.RECEIVER_NOT_EXPORTED)
         refreshTelegramControls()
@@ -401,11 +410,12 @@ class MainActivity : BaseActivity() {
             }
         }
         val error = prefs.getString("error", null).orEmpty().take(90)
+        val port = TgProxySettings.port(prefs)
         binding.tgProxyStatus!!.text = when {
-            running -> getString(R.string.tg_proxy_running)
+            running -> getString(R.string.tg_proxy_running, port)
             error.isNotBlank() -> getString(R.string.tg_proxy_error, error)
-            enabled -> getString(R.string.tg_proxy_connecting)
-            else -> getString(R.string.tg_proxy_disabled)
+            enabled -> getString(R.string.tg_proxy_connecting, port)
+            else -> getString(R.string.tg_proxy_disabled, port)
         }
         val hasLink = running && !prefs.getString("link", null).isNullOrBlank()
         binding.tgOpenButton!!.isEnabled = hasLink
@@ -414,10 +424,13 @@ class MainActivity : BaseActivity() {
 
     private fun localTelegramLink(): String? {
         val raw = getSharedPreferences("gubin_tg_proxy", MODE_PRIVATE).getString("link", null) ?: return null
-        val secret = raw.toUri().getQueryParameter("secret") ?: return null
+        val rawUri = raw.toUri()
+        val secret = rawUri.getQueryParameter("secret") ?: return null
+        val port = rawUri.getQueryParameter("port")
+            ?: TgProxySettings.port(getSharedPreferences(TgProxySettings.PREFS_NAME, MODE_PRIVATE)).toString()
         return Uri.Builder().scheme("tg").authority("proxy")
             .appendQueryParameter("server", "127.0.0.1")
-            .appendQueryParameter("port", "1444")
+            .appendQueryParameter("port", port)
             .appendQueryParameter("secret", secret).build().toString()
     }
 
@@ -426,9 +439,13 @@ class MainActivity : BaseActivity() {
         try {
             startActivity(Intent(Intent.ACTION_VIEW, local.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         } catch (_: Exception) {
-            val secret = local.toUri().getQueryParameter("secret") ?: return
+            val uri = local.toUri()
+            val secret = uri.getQueryParameter("secret") ?: return
+            val port = uri.getQueryParameter("port") ?: TgProxySettings.port(
+                getSharedPreferences(TgProxySettings.PREFS_NAME, MODE_PRIVATE)
+            ).toString()
             val fallback = Uri.Builder().scheme("https").authority("t.me").appendPath("proxy")
-                .appendQueryParameter("server", "127.0.0.1").appendQueryParameter("port", "1444")
+                .appendQueryParameter("server", "127.0.0.1").appendQueryParameter("port", port)
                 .appendQueryParameter("secret", secret).build()
             startActivity(Intent(Intent.ACTION_VIEW, fallback))
         }

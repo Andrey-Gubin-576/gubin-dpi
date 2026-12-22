@@ -248,16 +248,46 @@
     <string name="storage_access_not_granted">Доступ к файлам не предоставлен</string>
     <string name="quic_block_label" translatable="false">Блокировать QUIC (UDP/443)</string>
     <string name="tg_proxy_title" translatable="false">Telegram WS-прокси</string>
-    <string name="tg_proxy_subtitle" translatable="false">Отдельно от VPN · 127.0.0.1:1444</string>
+    <string name="tg_proxy_subtitle" translatable="false">Отдельно от VPN · локальный адрес</string>
     <string name="tg_proxy_open" translatable="false">Открыть в Telegram</string>
     <string name="tg_proxy_copy" translatable="false">Копировать ссылку</string>
-    <string name="tg_proxy_starting" translatable="false">Запуск… · 127.0.0.1:1444</string>
-    <string name="tg_proxy_disabled" translatable="false">Выключен · 127.0.0.1:1444</string>
-    <string name="tg_proxy_running" translatable="false">Работает · 127.0.0.1:1444 · VPN независимо</string>
+    <string name="tg_proxy_settings" translatable="false">Настройки Telegram WS</string>
+    <string name="tg_proxy_starting" translatable="false">Запуск… · 127.0.0.1:%1$d</string>
+    <string name="tg_proxy_disabled" translatable="false">Выключен · 127.0.0.1:%1$d</string>
+    <string name="tg_proxy_running" translatable="false">Работает · 127.0.0.1:%1$d · VPN независимо</string>
     <string name="tg_proxy_error" translatable="false">Ошибка запуска · %1$s</string>
-    <string name="tg_proxy_connecting" translatable="false">Подключается… · 127.0.0.1:1444</string>
+    <string name="tg_proxy_connecting" translatable="false">Подключается… · 127.0.0.1:%1$d</string>
     <string name="tg_proxy_link_copied" translatable="false">Ссылка прокси скопирована</string>
     <string name="tg_proxy_notification_title" translatable="false">gubin-dpi · Telegram WS</string>
-    <string name="tg_proxy_notification_text" translatable="false">Локальный прокси 127.0.0.1:1444</string>
+    <string name="tg_proxy_notification_text" translatable="false">Локальный прокси 127.0.0.1:%1$d</string>
     <string name="tg_proxy_notification_channel" translatable="false">Telegram WS прокси</string>
+    <string name="tg_proxy_settings_title" translatable="false">Настройки Telegram WS</string>
+    <string name="tg_settings_intro" translatable="false">Параметры локального прокси Telegram. Для применения новых параметров работающий прокси перезапустится.</string>
+    <string name="tg_settings_connection" translatable="false">Подключение</string>
+    <string name="tg_settings_port" translatable="false">Локальный порт</string>
+    <string name="tg_settings_pool_size" translatable="false">Предварительно открытые WS-соединения на дата-центр</string>
+    <string name="tg_settings_cloudflare" translatable="false">Использовать Cloudflare как маршрут/fallback</string>
+    <string name="tg_settings_cf_domain_hint" translatable="false">Свой домен Cloudflare (необязательно)</string>
+    <string name="tg_settings_cf_domain_help" translatable="false">Если включён Cloudflare и поле пустое, используются домены по умолчанию. Свой домен требует настроенных записей Cloudflare.</string>
+    <string name="tg_settings_dc_addresses" translatable="false">Адреса дата-центров</string>
+    <string name="tg_settings_dc2" translatable="false">IP для DC2</string>
+    <string name="tg_settings_dc4" translatable="false">IP для DC4</string>
+    <string name="tg_settings_dc_help" translatable="false">Оставь стандартные адреса, если не знаешь, что изменить. Поддерживается IPv4.</string>
+    <string name="tg_settings_secret" translatable="false">Секрет прокси</string>
+    <string name="tg_settings_secret_value" translatable="false">32 шестнадцатеричных символа</string>
+    <string name="tg_settings_copy_secret" translatable="false">Копировать</string>
+    <string name="tg_settings_new_secret" translatable="false">Создать новый</string>
+    <string name="tg_settings_secret_help" translatable="false">После смены секрета заново примените прокси в Telegram.</string>
+    <string name="tg_settings_autostart" translatable="false">Запускать прокси после перезагрузки, если он был включён</string>
+    <string name="tg_settings_save" translatable="false">Сохранить настройки</string>
+    <string name="tg_settings_invalid_port" translatable="false">Укажи порт от 1 до 65535</string>
+    <string name="tg_settings_invalid_ip" translatable="false">Укажи корректный IPv4-адрес</string>
+    <string name="tg_settings_invalid_domain" translatable="false">Проверь домен Cloudflare</string>
+    <string name="tg_settings_saved" translatable="false">Настройки сохранены</string>
+    <string name="tg_settings_secret_copied" translatable="false">Секрет скопирован</string>
+    <string-array name="tg_pool_size_options" translatable="false">
+        <item>2</item>
+        <item>4</item>
+        <item>6</item>
+    </string-array>
 </resources>

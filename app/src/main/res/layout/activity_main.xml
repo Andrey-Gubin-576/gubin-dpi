@@ -289,7 +289,17 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="horizontal"
-                        android:gravity="end">
+                        android:gravity="end|center_vertical">
+                        <ImageButton
+                            android:id="@+id/tg_settings_button"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
+                            android:layout_marginEnd="4dp"
+                            android:background="?attr/selectableItemBackgroundBorderless"
+                            android:contentDescription="@string/tg_proxy_settings"
+                            android:padding="12dp"
+                            android:src="@drawable/ic_tune"
+                            android:tint="?attr/colorControlNormal" />
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/tg_open_button"
                             style="@style/Widget.Material3.Button.TextButton"

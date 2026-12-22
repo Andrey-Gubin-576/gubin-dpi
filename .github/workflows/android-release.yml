@@ -51,16 +51,19 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+          version="${tag#v}"
           ./gradlew --no-daemon --max-workers=2 assembleRelease
           mkdir -p release-files
-          cp app/build/outputs/apk/release/app-universal-release.apk release-files/gubin-dpi-1.8.5-universal.apk
-          cp app/build/outputs/apk/release/app-arm64-v8a-release.apk release-files/gubin-dpi-1.8.5-arm64-v8a.apk
-          cp app/build/outputs/apk/release/app-armeabi-v7a-release.apk release-files/gubin-dpi-1.8.5-armeabi-v7a.apk
+          cp app/build/outputs/apk/release/app-universal-release.apk "release-files/gubin-dpi-${version}-universal.apk"
+          cp app/build/outputs/apk/release/app-arm64-v8a-release.apk "release-files/gubin-dpi-${version}-arm64-v8a.apk"
+          cp app/build/outputs/apk/release/app-armeabi-v7a-release.apk "release-files/gubin-dpi-${version}-armeabi-v7a.apk"
           for apk in release-files/*.apk; do
             "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$apk"
             badging=$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk")
-            [[ "$badging" == *"versionName='1.8.5'"* ]]
-            [[ "$badging" == *"versionCode='1850'"* ]]
+            [[ "$badging" == *"versionName='${version}'"* ]]
+            version_code=$(sed -n 's/^[[:space:]]*versionCode = \([0-9][0-9]*\).*/\1/p' app/build.gradle.kts | head -1)
+            [[ "$badging" == *"versionCode='${version_code}'"* ]]
           done
           sha256sum release-files/*.apk > release-files/SHA256SUMS.txt
 
@@ -70,7 +73,8 @@ jobs:
         shell: bash
         run: |
           tag="$GITHUB_REF_NAME"
+          version="${tag#v}"
           gh release create "$tag" release-files/*.apk release-files/SHA256SUMS.txt \
             --repo Andrey-Gubin-576/gubin-dpi \
-            --title "gubin-dpi 1.8.5" \
-            --notes-file RELEASE_NOTES_1.8.5.md
+            --title "gubin-dpi ${version}" \
+            --notes-file "RELEASE_NOTES_${version}.md"

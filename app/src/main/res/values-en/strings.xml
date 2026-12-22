@@ -248,16 +248,46 @@
     <string name="storage_access_not_granted">File access was not granted</string>
     <string name="quic_block_label">Block QUIC (UDP/443)</string>
     <string name="tg_proxy_title">Telegram WS proxy</string>
-    <string name="tg_proxy_subtitle">Independent from VPN · 127.0.0.1:1444</string>
+    <string name="tg_proxy_subtitle">Independent from VPN · local address</string>
     <string name="tg_proxy_open">Open in Telegram</string>
     <string name="tg_proxy_copy">Copy link</string>
-    <string name="tg_proxy_starting">Starting… · 127.0.0.1:1444</string>
-    <string name="tg_proxy_disabled">Off · 127.0.0.1:1444</string>
-    <string name="tg_proxy_running">Running · 127.0.0.1:1444 · VPN independent</string>
+    <string name="tg_proxy_starting">Starting… · 127.0.0.1:%1$d</string>
+    <string name="tg_proxy_disabled">Off · 127.0.0.1:%1$d</string>
+    <string name="tg_proxy_running">Running · 127.0.0.1:%1$d · VPN independent</string>
     <string name="tg_proxy_error">Startup error · %1$s</string>
-    <string name="tg_proxy_connecting">Connecting… · 127.0.0.1:1444</string>
+    <string name="tg_proxy_connecting">Connecting… · 127.0.0.1:%1$d</string>
     <string name="tg_proxy_link_copied">Proxy link copied</string>
     <string name="tg_proxy_notification_title">gubin-dpi · Telegram WS</string>
-    <string name="tg_proxy_notification_text">Local proxy 127.0.0.1:1444</string>
+    <string name="tg_proxy_notification_text">Local proxy 127.0.0.1:%1$d</string>
     <string name="tg_proxy_notification_channel">Telegram WS proxy</string>
+    <string name="tg_proxy_settings">Telegram WS settings</string>
+    <string name="tg_proxy_settings_title">Telegram WS settings</string>
+    <string name="tg_settings_intro">Telegram local proxy settings. If the proxy is running, it will restart to apply changed connection settings.</string>
+    <string name="tg_settings_connection">Connection</string>
+    <string name="tg_settings_port">Local port</string>
+    <string name="tg_settings_pool_size">Pre-opened WS connections per data center</string>
+    <string name="tg_settings_cloudflare">Use Cloudflare as a route/fallback</string>
+    <string name="tg_settings_cf_domain_hint">Custom Cloudflare domain (optional)</string>
+    <string name="tg_settings_cf_domain_help">When Cloudflare is enabled and this is empty, default domains are used. A custom domain requires Cloudflare DNS records to be configured.</string>
+    <string name="tg_settings_dc_addresses">Data center addresses</string>
+    <string name="tg_settings_dc2">IP for DC2</string>
+    <string name="tg_settings_dc4">IP for DC4</string>
+    <string name="tg_settings_dc_help">Keep the default addresses unless you know what to change. IPv4 only.</string>
+    <string name="tg_settings_secret">Proxy secret</string>
+    <string name="tg_settings_secret_value">32 hexadecimal characters</string>
+    <string name="tg_settings_copy_secret">Copy</string>
+    <string name="tg_settings_new_secret">Generate new</string>
+    <string name="tg_settings_secret_help">After changing the secret, re-apply the proxy in Telegram.</string>
+    <string name="tg_settings_autostart">Start proxy after reboot if it was enabled</string>
+    <string name="tg_settings_save">Save settings</string>
+    <string name="tg_settings_invalid_port">Enter a port from 1 to 65535</string>
+    <string name="tg_settings_invalid_ip">Enter a valid IPv4 address</string>
+    <string name="tg_settings_invalid_domain">Check the Cloudflare domain</string>
+    <string name="tg_settings_saved">Settings saved</string>
+    <string name="tg_settings_secret_copied">Secret copied</string>
+    <string-array name="tg_pool_size_options">
+        <item>2</item>
+        <item>4</item>
+        <item>6</item>
+    </string-array>
 </resources>

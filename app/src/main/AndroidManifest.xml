@@ -61,6 +61,11 @@
             android:exported="true"/>
 
         <activity
+            android:name=".activities.TgProxySettingsActivity"
+            android:label="@string/tg_proxy_settings_title"
+            android:exported="false" />
+
+        <activity
             android:name=".activities.FileActivity"
             android:exported="false" />
 
@@ -104,7 +109,7 @@
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Local Telegram WebSocket proxy on 127.0.0.1:1444" />
+                android:value="Local Telegram WebSocket proxy bound to loopback" />
         </service>
 
         <service

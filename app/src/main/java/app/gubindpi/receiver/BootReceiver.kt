@@ -31,8 +31,12 @@ class BootReceiver : BroadcastReceiver() {
                 return
             }
 
-            val tgPrefs = context.getSharedPreferences("gubin_tg_proxy", Context.MODE_PRIVATE)
-            if (tgPrefs.getBoolean("gubin_tg_proxy_enabled", false)) {
+            val tgPrefs = context.getSharedPreferences(app.gubindpi.data.TgProxySettings.PREFS_NAME, Context.MODE_PRIVATE)
+            val tgEnabled = tgPrefs.getBoolean(
+                app.gubindpi.data.TgProxySettings.KEY_ENABLED,
+                tgPrefs.getBoolean("running", false),
+            )
+            if (tgEnabled && tgPrefs.getBoolean(app.gubindpi.data.TgProxySettings.KEY_AUTOSTART, true)) {
                 try { TgProxyService.start(context.applicationContext) }
                 catch (e: Exception) { Log.e(TAG, "Failed to start Telegram proxy after boot", e) }
             }

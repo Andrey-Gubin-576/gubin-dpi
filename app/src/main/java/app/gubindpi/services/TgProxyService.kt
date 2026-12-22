@@ -16,11 +16,13 @@ import androidx.core.content.edit
 import app.gubindpi.R
 import app.gubindpi.activities.MainActivity
 import app.gubindpi.core.NativeProxy
+import app.gubindpi.data.TgProxySettings
 
 class TgProxyService : Service() {
     companion object {
         const val ACTION_START = "app.gubindpi.tg.START"
         const val ACTION_STOP = "app.gubindpi.tg.STOP"
+        const val ACTION_RESTART = "app.gubindpi.tg.RESTART"
         const val ACTION_STATUS = "app.gubindpi.tg.STATUS"
         private const val TAG = "GubinTelegram"
         private const val CHANNEL = "gubin_tg_proxy"
@@ -35,6 +37,11 @@ class TgProxyService : Service() {
 
         fun stop(context: Context) {
             context.startService(Intent(context, TgProxyService::class.java).setAction(ACTION_STOP))
+        }
+
+        fun restart(context: Context) {
+            val intent = Intent(context, TgProxyService::class.java).setAction(ACTION_RESTART)
+            ContextCompat.startForegroundService(context, intent)
         }
     }
 
@@ -74,12 +81,23 @@ class TgProxyService : Service() {
                 stopForegroundCompat()
                 stopSelfResult(startId)
             }
-            ACTION_START, null -> {
-                getSharedPreferences("gubin_tg_proxy", MODE_PRIVATE).edit {
-                    putBoolean("gubin_tg_proxy_enabled", true)
+            ACTION_START, ACTION_RESTART, null -> {
+                val restarting = intent?.action == ACTION_RESTART
+                getSharedPreferences(TgProxySettings.PREFS_NAME, MODE_PRIVATE).edit {
+                    putBoolean(TgProxySettings.KEY_ENABLED, true)
                     remove("error")
+                    if (restarting) {
+                        putBoolean("running", false)
+                        remove("link")
+                    }
                 }
                 startForegroundCompat()
+                if (restarting) {
+                    synchronized(nativeLock) {
+                        startGeneration++
+                        NativeProxy.nativeStop()
+                    }
+                }
                 queueNativeStart(startId)
             }
             else -> {
@@ -113,7 +131,8 @@ class TgProxyService : Service() {
     }
 
     private fun runNativeStart(generation: Long, startId: Int) {
-        val args = "--host 127.0.0.1 --port 1444 --link-ip 127.0.0.1 --dc-ip 2:149.154.167.220 --dc-ip 4:149.154.167.220 --default-domains"
+        val preferences = getSharedPreferences(TgProxySettings.PREFS_NAME, MODE_PRIVATE)
+        val args = TgProxySettings.buildArgs(preferences)
         repeat(MAX_START_RETRIES + 1) { attempt ->
             val error = synchronized(nativeLock) {
                 if (generation != startGeneration ||
@@ -165,10 +184,11 @@ class TgProxyService : Service() {
             Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+        val port = TgProxySettings.port(getSharedPreferences(TgProxySettings.PREFS_NAME, MODE_PRIVATE))
         val notification = NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(getString(R.string.tg_proxy_notification_title))
-            .setContentText(getString(R.string.tg_proxy_notification_text))
+            .setContentText(getString(R.string.tg_proxy_notification_text, port))
             .setContentIntent(open)
             .setOngoing(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
