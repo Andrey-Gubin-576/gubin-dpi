@@ -1,24 +1,24 @@
-# gubin-dpi 1.8.5 — device-confirmed VPN startup hotfix
+# gubin-dpi 1.8.5 — исправление запуска VPN
 
-Application ID: `app.gubindpi`
+Идентификатор приложения: `app.gubindpi`
 
-Version: `1.8.5` (version code `1850`)
+Версия: `1.8.5` (код версии `1850`)
 
-Display name: `gubin-dpi`
+Название приложения: `gubin-dpi`
 
-## Fixes
+## Исправления
 
-- Fixed VPN startup failure caused by the bundled HEV tunnel library registering obsolete JNI method names that do not exist in the current Kotlin wrapper. The log reported `NoSuchMethodError` while loading `libhev-socks5-tunnel.so`; the native build now excludes that stale JNI bridge and uses the matching app-owned wrapper.
-- Enabled info-level Telegram WS routing diagnostics (previously disabled by a hard-coded `--quiet`) so failed media/DC routes can be diagnosed from Android logs. Android log output omits the proxy secret and full Telegram proxy links.
+- Исправлен сбой запуска VPN, вызванный тем, что встроенная библиотека HEV пыталась зарегистрировать устаревшие имена JNI-методов, отсутствующие в текущей Kotlin-обёртке. В журнале появлялся `NoSuchMethodError` при загрузке `libhev-socks5-tunnel.so`. Сборка больше не включает устаревший JNI-мост и использует совместимый мост приложения.
+- Включена информационная диагностика маршрутизации Telegram WS (ранее её отключал параметр `--quiet`). Она поможет разобраться с проблемами маршрутов медиа и дата-центров. Секрет прокси и полные Telegram proxy-ссылки в Android-журнал не выводятся.
 
-## Validation status
+## Проверки
 
-- Rust formatting passed and all 100 Rust unit tests passed using the toolchain pinned in `rust/rust-toolchain.toml`.
-- Android unit tests passed. Full debug lint (`lintAnalyzeDebug`) did not finish in this environment; full lint remains outstanding.
-- HEV libraries were freshly linked for `arm64-v8a` and `armeabi-v7a`. Checks of both outputs confirmed there is no `JNI_OnLoad` and no stale `TProxyStartService`/`TProxyStopService` registration.
-- Telegram JNI libraries were rebuilt for both Android ABIs.
-- The GitHub release workflow builds universal, `arm64-v8a`, and `armeabi-v7a` APKs, checks package version `1.8.5` / code `1850`, and verifies APK signatures before publishing.
-- APKs in this release use a newly generated signing key because the previous keystore password was unavailable. **They cannot be installed as an update over a build signed with the previous key.** Uninstall the old app before installing 1.8.5; uninstalling may remove app-local data. Keep this release key for all future updates.
-- Real-device installation and Telegram media delivery have not yet been confirmed.
+- Проверка форматирования Rust и все 100 unit-тестов Rust прошли на toolchain из `rust/rust-toolchain.toml`.
+- Android unit-тесты прошли. Полная debug lint-проверка (`lintAnalyzeDebug`) в этой среде не завершилась; полный lint остаётся непроверенным.
+- Библиотеки HEV пересобраны для `arm64-v8a` и `armeabi-v7a`. Проверено, что в них нет `JNI_OnLoad` и устаревших регистраций `TProxyStartService` / `TProxyStopService`.
+- Telegram JNI-библиотеки пересобраны для обеих Android ABI.
+- GitHub workflow собирает APK Universal, `arm64-v8a` и `armeabi-v7a`, проверяет версию `1.8.5` / код `1850` и подписи перед публикацией.
+- APK этого релиза подписаны новым ключом, так как пароль от прежнего keystore не удалось восстановить. **Установить их поверх приложения, подписанного прежним ключом, нельзя.** Перед установкой 1.8.5 удалите старую версию; при удалении локальные данные приложения могут потеряться. Сохраняйте новый ключ для всех следующих обновлений.
+- Установка на реальном устройстве и доставка медиа Telegram после обновления ещё не подтверждены.
 
-The user-provided vivo I2405 log confirmed the JNI method mismatch as the cause of VPN startup failure. Telegram WS itself reported that it was listening. The attached log contained no session/media routing lines because logging was disabled, so media delivery still needs a post-update on-device check.
+Журнал устройства vivo I2405 подтвердил, что причиной сбоя VPN было несовпадение JNI-методов. Telegram WS сообщал, что прокси запущен; в приложенном журнале не было строк о маршрутизации сессий и медиа, поэтому работу доставки медиа после обновления нужно проверить на устройстве.
