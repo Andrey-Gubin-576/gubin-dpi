@@ -5,6 +5,12 @@
     tools:context=".activities.MainActivity">
 
     <item
+        android:id="@+id/action_check_updates"
+        android:orderInCategory="0"
+        android:title="@string/check_for_updates"
+        app:showAsAction="never" />
+
+    <item
         android:id="@+id/action_diagnostics"
         android:orderInCategory="1"
         android:title="@string/diagnostics"

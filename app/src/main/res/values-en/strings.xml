@@ -290,4 +290,25 @@
         <item>4</item>
         <item>6</item>
     </string-array>
+    <string name="check_for_updates">Check for updates</string>
+    <string name="update_available_title">Update available</string>
+    <string name="update_available_message">Version %1$s is available. Download and install it?</string>
+    <string name="update_download_install">Download and install</string>
+    <string name="update_later">Later</string>
+    <string name="update_release_page">Release notes</string>
+    <string name="update_downloading_title">Downloading update</string>
+    <string name="update_downloading">Preparing download…</string>
+    <string name="update_download_percent">Downloaded: %1$d%%</string>
+    <string name="update_install_permission_title">Allow app installs</string>
+    <string name="update_install_permission_message">Android will ask you to allow installs from this source. Enable the permission, then confirm the installation in the system dialog.</string>
+    <string name="update_open_settings">Open settings</string>
+    <string name="update_cancel">Cancel</string>
+    <string name="update_install_permission_denied">Install permission was not granted</string>
+    <string name="update_download_failed_title">Update download failed</string>
+    <string name="update_download_failed_message">The APK could not be downloaded or verified: %1$s</string>
+    <string name="update_installer_unavailable">Could not open the system installer</string>
+    <string name="update_open_release_failed">Could not open the release page</string>
+    <string name="update_open_settings_failed">Could not open app install settings</string>
+    <string name="update_no_updates">You have the latest version</string>
+    <string name="update_check_failed">Could not check for updates. Check your internet connection.</string>
 </resources>

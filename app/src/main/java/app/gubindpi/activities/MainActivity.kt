@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.net.VpnService
@@ -16,6 +18,8 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ArrayAdapter
 import android.widget.ListView
+import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
@@ -23,10 +27,14 @@ import androidx.activity.result.ActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import androidx.core.content.edit
 import androidx.core.net.toUri
 import androidx.lifecycle.lifecycleScope
+import app.gubindpi.BuildConfig
 import app.gubindpi.R
+import app.gubindpi.update.GitHubRelease
+import app.gubindpi.update.GitHubReleaseUpdater
 import app.gubindpi.data.*
 import app.gubindpi.databinding.ActivityMainBinding
 import app.gubindpi.services.ServiceManager
@@ -42,10 +50,27 @@ import kotlin.system.exitProcess
 class MainActivity : BaseActivity() {
     private lateinit var binding: ActivityMainBinding
     private lateinit var historyUtils: HistoryUtils
+    private var updateCheckInProgress = false
+    private var updateDialogVersion: String? = null
+    private var pendingUpdateApk: File? = null
+    private val updatePrefs by lazy { getSharedPreferences("gubin_updates", MODE_PRIVATE) }
+
+    private val installPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        val apk = pendingUpdateApk ?: return@registerForActivityResult
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || packageManager.canRequestPackageInstalls()) {
+            launchPackageInstaller(apk)
+        } else {
+            pendingUpdateApk = null
+            Toast.makeText(this, R.string.update_install_permission_denied, Toast.LENGTH_LONG).show()
+        }
+    }
 
     companion object {
         private val TAG: String = MainActivity::class.java.simpleName
         private const val BATTERY_OPTIMIZATION_REQUESTED = "battery_optimization_requested"
+        private const val UPDATE_CHECK_INTERVAL_MS = 6L * 60L * 60L * 1000L
 
         private fun collectLogs(): String? {
             return try {
@@ -288,6 +313,7 @@ class MainActivity : BaseActivity() {
         }
 
         ShortcutUtils.update(this)
+        checkForUpdates(force = false)
     }
 
     override fun onResume() {
@@ -323,6 +349,11 @@ class MainActivity : BaseActivity() {
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         return when (item.itemId) {
+            R.id.action_check_updates -> {
+                checkForUpdates(force = true)
+                true
+            }
+
             R.id.action_diagnostics -> {
                 showDiagnostics()
                 true
@@ -354,6 +385,153 @@ class MainActivity : BaseActivity() {
             }
 
             else -> super.onOptionsItemSelected(item)
+        }
+    }
+
+    private fun checkForUpdates(force: Boolean) {
+        val now = System.currentTimeMillis()
+        val lastCheck = updatePrefs.getLong("last_check_ms", 0L)
+        if (!force && now - lastCheck < UPDATE_CHECK_INTERVAL_MS) return
+        if (updateCheckInProgress) return
+        updateCheckInProgress = true
+
+        lifecycleScope.launch {
+            try {
+                val release = GitHubReleaseUpdater.fetchLatestRelease()
+                updatePrefs.edit { putLong("last_check_ms", System.currentTimeMillis()) }
+                if (!GitHubReleaseUpdater.isNewerVersion(release.version, BuildConfig.VERSION_NAME)) {
+                    if (force) Toast.makeText(this@MainActivity, R.string.update_no_updates, Toast.LENGTH_SHORT).show()
+                    return@launch
+                }
+                if (!force && updatePrefs.getString("dismissed_version", null) == release.version) return@launch
+                showUpdateAvailable(release)
+            } catch (exception: Exception) {
+                Log.w(TAG, "GitHub release check failed", exception)
+                if (force) Toast.makeText(this@MainActivity, R.string.update_check_failed, Toast.LENGTH_LONG).show()
+            } finally {
+                updateCheckInProgress = false
+            }
+        }
+    }
+
+    private fun showUpdateAvailable(release: GitHubRelease) {
+        if (isFinishing || isDestroyed || updateDialogVersion == release.version) return
+        updateDialogVersion = release.version
+        val notes = release.notes.take(2500)
+        val message = buildString {
+            append(getString(R.string.update_available_message, release.version))
+            if (notes.isNotBlank()) append("\n\n").append(notes)
+        }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.update_available_title)
+            .setMessage(message)
+            .setPositiveButton(R.string.update_download_install) { _, _ -> downloadAndInstallUpdate(release) }
+            .setNegativeButton(R.string.update_later) { _, _ ->
+                updatePrefs.edit { putString("dismissed_version", release.version) }
+            }
+            .setNeutralButton(R.string.update_release_page) { _, _ ->
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(release.pageUrl)))
+                } catch (exception: Exception) {
+                    Toast.makeText(this, R.string.update_open_release_failed, Toast.LENGTH_SHORT).show()
+                }
+            }
+            .setOnDismissListener { if (updateDialogVersion == release.version) updateDialogVersion = null }
+            .show()
+    }
+
+    private fun downloadAndInstallUpdate(release: GitHubRelease) {
+        val padding = (24 * resources.displayMetrics.density).toInt()
+        val progressLabel = TextView(this).apply {
+            text = getString(R.string.update_downloading)
+        }
+        val progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100
+            isIndeterminate = true
+        }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(padding, padding / 2, padding, padding / 2)
+            addView(progressLabel, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ))
+            addView(progressBar, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = padding / 2 })
+        }
+        val progressDialog = AlertDialog.Builder(this)
+            .setTitle(R.string.update_downloading_title)
+            .setView(content)
+            .setCancelable(false)
+            .show()
+
+        lifecycleScope.launch {
+            try {
+                val apk = GitHubReleaseUpdater.downloadAndVerify(this@MainActivity, release) { percent ->
+                    runOnUiThread {
+                        if (!isFinishing && !isDestroyed && progressDialog.isShowing) {
+                            progressBar.isIndeterminate = percent < 0
+                            if (percent >= 0) {
+                                progressBar.progress = percent
+                                progressLabel.text = getString(R.string.update_download_percent, percent)
+                            }
+                        }
+                    }
+                }
+                if (progressDialog.isShowing) progressDialog.dismiss()
+                requestApkInstall(apk)
+            } catch (exception: Exception) {
+                Log.e(TAG, "Failed to download or verify update", exception)
+                if (progressDialog.isShowing) progressDialog.dismiss()
+                if (!isFinishing && !isDestroyed) {
+                    AlertDialog.Builder(this@MainActivity)
+                        .setTitle(R.string.update_download_failed_title)
+                        .setMessage(getString(R.string.update_download_failed_message, exception.localizedMessage ?: ""))
+                        .setPositiveButton(android.R.string.ok, null)
+                        .show()
+                }
+            }
+        }
+    }
+
+    private fun requestApkInstall(apk: File) {
+        pendingUpdateApk = apk
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
+            AlertDialog.Builder(this)
+                .setTitle(R.string.update_install_permission_title)
+                .setMessage(R.string.update_install_permission_message)
+                .setPositiveButton(R.string.update_open_settings) { _, _ ->
+                    try {
+                        installPermissionLauncher.launch(
+                            Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName"))
+                        )
+                    } catch (exception: Exception) {
+                        pendingUpdateApk = null
+                        Toast.makeText(this, R.string.update_open_settings_failed, Toast.LENGTH_LONG).show()
+                    }
+                }
+                .setNegativeButton(R.string.update_cancel) { _, _ -> pendingUpdateApk = null }
+                .show()
+            return
+        }
+        launchPackageInstaller(apk)
+    }
+
+    private fun launchPackageInstaller(apk: File) {
+        pendingUpdateApk = null
+        try {
+            val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", apk)
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                clipData = ClipData.newRawUri(getString(R.string.app_name), uri)
+            }
+            startActivity(intent)
+        } catch (exception: Exception) {
+            Log.e(TAG, "No package installer available", exception)
+            Toast.makeText(this, R.string.update_installer_unavailable, Toast.LENGTH_LONG).show()
         }
     }
 

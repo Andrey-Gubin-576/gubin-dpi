@@ -290,4 +290,25 @@
         <item>4</item>
         <item>6</item>
     </string-array>
+    <string name="check_for_updates">Проверить обновления</string>
+    <string name="update_available_title">Доступно обновление</string>
+    <string name="update_available_message">Найдена версия %1$s. Скачать и установить обновление?</string>
+    <string name="update_download_install">Скачать и установить</string>
+    <string name="update_later">Позже</string>
+    <string name="update_release_page">Описание релиза</string>
+    <string name="update_downloading_title">Загрузка обновления</string>
+    <string name="update_downloading">Подготовка загрузки…</string>
+    <string name="update_download_percent">Загружено: %1$d%%</string>
+    <string name="update_install_permission_title">Разрешите установку</string>
+    <string name="update_install_permission_message">Android запросит разрешение устанавливать приложения из этого источника. Включите разрешение, затем подтвердите установку в системном окне.</string>
+    <string name="update_open_settings">Открыть настройки</string>
+    <string name="update_cancel">Отмена</string>
+    <string name="update_install_permission_denied">Разрешение на установку не предоставлено</string>
+    <string name="update_download_failed_title">Не удалось скачать обновление</string>
+    <string name="update_download_failed_message">Загрузка или проверка APK завершилась ошибкой: %1$s</string>
+    <string name="update_installer_unavailable">Не удалось открыть системный установщик</string>
+    <string name="update_open_release_failed">Не удалось открыть страницу релиза</string>
+    <string name="update_open_settings_failed">Не удалось открыть настройки установки приложений</string>
+    <string name="update_no_updates">Установлена последняя версия</string>
+    <string name="update_check_failed">Не удалось проверить обновления. Проверьте подключение к интернету.</string>
 </resources>
