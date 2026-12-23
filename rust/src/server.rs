@@ -376,6 +376,10 @@ pub async fn run_with_listen(
         Some((first, rest)) => (first.url.clone(), rest),
         None => (String::new(), &[][..]),
     };
+    // The desktop-only banner below uses these values; keep them explicitly
+    // referenced in Android builds, where the banner is compiled out.
+    #[cfg(target_os = "android")]
+    let _ = (&bind_host, &extra_links);
 
     info!("{}", "=".repeat(60));
     info!(
