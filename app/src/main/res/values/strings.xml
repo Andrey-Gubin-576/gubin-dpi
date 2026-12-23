@@ -18,6 +18,7 @@
     <string name="open_editor">Редактор</string>
     <string name="settings">Настройки</string>
     <string name="vpn_permission_denied">Нет разрешения на активацию VPN</string>
+    <string name="vpn_whitelist_empty">Белый список пуст или не содержит установленных приложений. Выберите хотя бы одно установленное приложение.</string>
     <string name="service_restart">Сервис перезапущен с новыми параметрами</string>
     <string name="settings_unavailable">Сначала отключитесь, чтобы зайти в настройки</string>
     <string name="title_settings">Настройки</string>
@@ -95,6 +96,8 @@
     <string name="autostart_settings">Автозапуск приложения при включении устройства</string>
     <string name="autohide_settings">Автоматически скрывать приложение после автозапуска</string>
     <string name="autoconnect_settings">Автоматическое подключение при открытии gubin-dpi</string>
+    <string name="auto_test_on_start_title">Автоматически проверять стратегии при запуске</string>
+    <string name="auto_test_on_start_summary">Полный тест может временно прервать VPN/прокси; лучший результат применяется, если включены настройки командной строки.</string>
     <string name="applist_setting">Фильтр приложений</string>
     <string name="apps_select">Выбрать приложения</string>
     <string name="search_apps">Поиск приложений</string>

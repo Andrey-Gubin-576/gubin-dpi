@@ -43,13 +43,73 @@ internal class NativeEngine(
     companion object {
         private const val TAG = "NativeEngine"
 
+        private val shortOptionsWithArguments = setOf(
+            'w', 'i', 'p', 'I', 'b', 'c', 'x', 'A', 'L', 'u', 'T', 'W', 'B', 'y',
+            'K', 'H', 'V', 'R', 's', 'd', 'o', 'q', 'f', 'n', 't', 'l', 'O', 'Q',
+            'e', 'M', 'r', 'm', 'a', 'g', 'z', 'P', 'j', 'C', '#', '/',
+        )
+        private val longOptionsWithArguments = setOf(
+            "pidfile", "ip", "port", "conn-ip", "buf-size", "max-conn", "debug", "auto",
+            "auto-mode", "cache-ttl", "tcp-timeout", "tls-timeout", "copy", "cache-file",
+            "proto", "hosts", "pf", "round", "split", "disorder", "oob", "disoob", "fake",
+            "fake-sni", "ttl", "fake-data", "fake-offset", "fake-tls-mod", "oob-data", "mod-http",
+            "tlsrec", "tlsminor", "udp-fake", "def-ttl", "await-int", "protect-path", "ipset",
+            "connect-to", "comment", "cache-merge",
+        )
+
+        private fun withoutIpv6DisableOption(args: Array<String>): List<String> {
+            val result = mutableListOf<String>()
+            var nextIsOptionValue = false
+            for (arg in args) {
+                if (nextIsOptionValue) {
+                    result += arg
+                    nextIsOptionValue = false
+                    continue
+                }
+                if (arg == "--no-ipv6") continue
+                if (arg.startsWith("--")) {
+                    result += arg
+                    val name = arg.substring(2).substringBefore('=')
+                    nextIsOptionValue = '=' !in arg && name in longOptionsWithArguments
+                    continue
+                }
+                if (!arg.startsWith('-') || arg == "-") {
+                    result += arg
+                    continue
+                }
+
+                val chars = arg.drop(1)
+                val kept = StringBuilder("-")
+                var index = 0
+                while (index < chars.length) {
+                    val option = chars[index]
+                    if (option != 'X') kept.append(option)
+                    if (option in shortOptionsWithArguments) {
+                        if (index + 1 < chars.length) kept.append(chars.substring(index + 1))
+                        else nextIsOptionValue = true
+                        break
+                    }
+                    index++
+                }
+                if (kept.length > 1) result += kept.toString()
+            }
+            return result
+        }
+
+        internal fun applyIpv6Preference(args: Array<String>, enabled: Boolean): Array<String> {
+            val normalized = withoutIpv6DisableOption(args)
+            return (if (enabled) normalized else normalized + "--no-ipv6").toTypedArray()
+        }
+
         fun configuration(context: Context): Configuration {
             val preferences = context.getPreferences()
             val proxy = ByeDpiProxyPreferences.fromSharedPreferences(preferences, context)
-            val args = when (proxy) {
+            val configuredArgs = when (proxy) {
                 is ByeDpiProxyCmdPreferences -> proxy.args
                 is ByeDpiProxyUIPreferences -> proxy.uiargs
             }
+            val ipv6Enabled = preferences.getBoolean("ipv6_enable", false)
+            val args = applyIpv6Preference(configuredArgs, ipv6Enabled)
             val (defaultHost, defaultPort) = preferences.getProxyIpAndPort()
             val (host, port) = args.toList().checkIpAndPortInArgs()
             return Configuration(

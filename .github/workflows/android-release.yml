@@ -33,6 +33,29 @@ jobs:
           yes | sdkmanager --licenses >/dev/null 2>&1 || true
           sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.0.12077973" "cmake;3.22.1"
 
+      - name: Set up Rust Android toolchain
+        uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          toolchain: 1.100.1
+          target: aarch64-linux-android,armv7-linux-androideabi
+          components: rustfmt, clippy
+
+      - name: Check Rust sources
+        working-directory: rust
+        run: |
+          cargo fmt --all -- --check
+          cargo test --locked
+          cargo clippy --locked --all-targets -- -D warnings
+
+      - name: Rebuild Telegram JNI libraries from source
+        shell: bash
+        run: |
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.0.12077973"
+          ./scripts/build-tg-ws-android.sh
+
+      - name: Run Android tests and lint
+        run: ./gradlew --no-daemon --max-workers=2 testDebugUnitTest lintDebug
+
       - name: Restore release signing key
         env:
           RELEASE_KEYSTORE_BASE64: ${{ secrets.GUBIN_RELEASE_KEYSTORE_BASE64 }}

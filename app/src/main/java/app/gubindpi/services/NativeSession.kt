@@ -11,6 +11,7 @@ import android.os.Process
 import android.os.RemoteException
 import android.util.Log
 import app.gubindpi.core.ByeDpiProxy
+import app.gubindpi.core.DnsBridge
 import app.gubindpi.core.TProxyService
 import app.gubindpi.data.Configuration
 import app.gubindpi.utility.getPreferences
@@ -187,6 +188,7 @@ internal class NativeSession(
             data.getStringArray(EngineProtocol.APPS)?.toList().orEmpty(),
             data.getBoolean(EngineProtocol.BLOCK_QUIC, false),
         )
+        DnsBridge.configure(configuration!!.dns)
         state = EngineProtocol.STATE_STARTING
         reply(EngineProtocol.CONFIGURED)
         handler.postDelayed({ if (!foregroundStarted && !stopOnClientDeath) stop() }, START_TIMEOUT)
@@ -214,6 +216,7 @@ internal class NativeSession(
                     val tunnelConfig = buildString {
                         appendLine("tunnel:")
                         appendLine("  mtu: 1500")
+                        if (config.ipv6) appendLine("  ipv6: 'fc00::1'")
                         appendLine("misc:")
                         appendLine("  task-stack-size: 81920")
                         appendLine("socks5:")

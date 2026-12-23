@@ -262,11 +262,14 @@ class TestService : Service() {
                                             .thenBy { it.successCount }
                                             .thenByDescending { it.responseTimeMs ?: Long.MAX_VALUE })
                                     if (best != null) {
+                                        val preferences = getPreferences()
                                         val network = strategyNetworkKey()
-                                        getPreferences().edit(commit = true) {
+                                        val commandSettingsEnabled = preferences.getCmdEnable()
+                                        preferences.edit(commit = true) {
                                             putString("gubin_strategy_$network", best.command)
-                                            putString("byedpi_cmd_args", best.command)
-                                            putBoolean("byedpi_enable_cmd_settings", true)
+                                            if (commandSettingsEnabled) {
+                                                putString("byedpi_cmd_args", best.command)
+                                            }
                                         }
                                     }
                                 }

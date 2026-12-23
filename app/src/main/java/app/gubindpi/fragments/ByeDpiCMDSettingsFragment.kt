@@ -24,6 +24,7 @@ import app.gubindpi.utility.HistoryUtils
 import app.gubindpi.utility.getCmdArgs
 import app.gubindpi.utility.getPreferences
 import app.gubindpi.utility.mode
+import app.gubindpi.utility.setManualCmdArgs
 
 class ByeDpiCMDSettingsFragment : PreferenceFragmentCompat() {
 
@@ -48,6 +49,7 @@ class ByeDpiCMDSettingsFragment : PreferenceFragmentCompat() {
         editTextPreference.setOnPreferenceChangeListener { _, newValue ->
             val newCommand = newValue.toString()
 
+            requireContext().getPreferences().setManualCmdArgs(requireContext(), newCommand)
             if (newCommand.isNotBlank()) {
                 cmdHistoryUtils.addCommand(newCommand)
                 restartService()
@@ -71,6 +73,7 @@ class ByeDpiCMDSettingsFragment : PreferenceFragmentCompat() {
         view.post {
             view.findViewById<View>(R.id.btn_clear)?.setOnClickListener {
                 editTextPreference.text = ""
+                requireContext().getPreferences().setManualCmdArgs(requireContext(), "")
                 updateHistoryItems()
             }
 
@@ -78,6 +81,7 @@ class ByeDpiCMDSettingsFragment : PreferenceFragmentCompat() {
                 val text = ClipboardUtils.paste(requireContext())
                 if (!text.isNullOrBlank()) {
                     editTextPreference.text = text
+                    requireContext().getPreferences().setManualCmdArgs(requireContext(), text)
                     cmdHistoryUtils.addCommand(text)
                     updateHistoryItems()
                 }
@@ -273,6 +277,7 @@ class ByeDpiCMDSettingsFragment : PreferenceFragmentCompat() {
 
     private fun applyCommand(command: String) {
         editTextPreference.text = command
+        requireContext().getPreferences().setManualCmdArgs(requireContext(), command)
         updateHistoryItems()
         restartService()
     }

@@ -67,8 +67,8 @@ class TgProxyService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> {
-                getSharedPreferences("gubin_tg_proxy", MODE_PRIVATE).edit {
-                    putBoolean("gubin_tg_proxy_enabled", false)
+                getSharedPreferences(TgProxySettings.PREFS_NAME, MODE_PRIVATE).edit {
+                    putBoolean(TgProxySettings.KEY_ENABLED, false)
                     putBoolean("running", false)
                     remove("link")
                     remove("error")
@@ -80,11 +80,18 @@ class TgProxyService : Service() {
                 sendBroadcast(Intent(ACTION_STATUS).setPackage(packageName).putExtra("running", false))
                 stopForegroundCompat()
                 stopSelfResult(startId)
+                return START_NOT_STICKY
             }
             ACTION_START, ACTION_RESTART, null -> {
                 val restarting = intent?.action == ACTION_RESTART
-                getSharedPreferences(TgProxySettings.PREFS_NAME, MODE_PRIVATE).edit {
-                    putBoolean(TgProxySettings.KEY_ENABLED, true)
+                val prefs = getSharedPreferences(TgProxySettings.PREFS_NAME, MODE_PRIVATE)
+                if (intent == null && !prefs.getBoolean(TgProxySettings.KEY_ENABLED, false)) {
+                    stopForegroundCompat()
+                    stopSelfResult(startId)
+                    return START_NOT_STICKY
+                }
+                prefs.edit {
+                    if (intent != null) putBoolean(TgProxySettings.KEY_ENABLED, true)
                     remove("error")
                     if (restarting) {
                         putBoolean("running", false)
@@ -102,9 +109,10 @@ class TgProxyService : Service() {
             }
             else -> {
                 stopSelfResult(startId)
+                return START_NOT_STICKY
             }
         }
-        return START_NOT_STICKY
+        return START_STICKY
     }
 
     override fun onDestroy() {

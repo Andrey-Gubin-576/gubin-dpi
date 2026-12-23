@@ -13,7 +13,6 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.annotation.StringRes
-import androidx.core.content.edit
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -33,6 +32,7 @@ import app.gubindpi.utility.HistoryUtils
 import app.gubindpi.utility.formatTestResult
 import app.gubindpi.utility.getPreferences
 import app.gubindpi.utility.mode
+import app.gubindpi.utility.setManualCmdArgs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -220,7 +220,7 @@ class TestActivity : BaseActivity() {
     private fun addToHistory(command: String) {
         if (isTesting) return
 
-        prefs.edit(commit = true) { putString("byedpi_cmd_args", command) }
+        prefs.setManualCmdArgs(this@TestActivity, command)
         lifecycleScope.launch(Dispatchers.IO) {
             cmdHistoryUtils.addCommand(command)
 

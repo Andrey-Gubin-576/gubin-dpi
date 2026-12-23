@@ -1,19 +1,11 @@
-<?xml version="1.0" encoding="utf-8"?><!--
-   Sample data extraction rules file; uncomment and customize as necessary.
-   See https://developer.android.com/about/versions/12/backup-restore#xml-changes
-   for details.
--->
+<?xml version="1.0" encoding="utf-8"?>
 <data-extraction-rules>
     <cloud-backup>
-        <!-- TODO: Use <include> and <exclude> to control what is backed up.
-        <include .../>
-        <exclude .../>
-        -->
+        <!-- Never copy the Telegram proxy secret or link into cloud backups. -->
+        <exclude domain="sharedpref" path="gubin_tg_proxy.xml" />
     </cloud-backup>
-    <!--
     <device-transfer>
-        <include .../>
-        <exclude .../>
+        <!-- A device transfer must not disclose or reuse the old local proxy secret. -->
+        <exclude domain="sharedpref" path="gubin_tg_proxy.xml" />
     </device-transfer>
-    -->
 </data-extraction-rules>

@@ -6,7 +6,6 @@ import android.content.SharedPreferences
 import android.net.VpnService
 import android.os.Bundle
 import android.util.Log
-import androidx.core.content.edit
 import app.gubindpi.data.AppStatus
 import app.gubindpi.data.Mode
 import app.gubindpi.data.RESTART_ACTION
@@ -18,6 +17,7 @@ import app.gubindpi.services.appStatus
 import app.gubindpi.utility.getCmdArgs
 import app.gubindpi.utility.getPreferences
 import app.gubindpi.utility.mode
+import app.gubindpi.utility.setManualCmdArgs
 
 class ToggleActivity : Activity() {
 
@@ -118,7 +118,7 @@ class ToggleActivity : Activity() {
     private fun updateStrategy(strategy: String?): Boolean {
         val current = prefs.getCmdArgs()
         if (strategy != null && strategy != current) {
-            prefs.edit(commit = true) { putString("byedpi_cmd_args", strategy) }
+            prefs.setManualCmdArgs(this, strategy)
             Log.i(TAG, "Strategy updated to: $strategy")
             return true
         }

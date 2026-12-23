@@ -4,7 +4,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.net.VpnService
-import android.os.SystemClock
 import android.util.Log
 import app.gubindpi.data.Mode
 import app.gubindpi.data.START_ACTION
@@ -26,10 +25,9 @@ class BootReceiver : BroadcastReceiver() {
             intent.action == Intent.ACTION_REBOOT ||
             intent.action == "android.intent.action.QUICKBOOT_POWERON") {
 
-            // for A15, todo: use wasForceStopped
-            if (SystemClock.elapsedRealtime() > 5 * 60 * 1000) {
-                return
-            }
+            // BOOT_COMPLETED can arrive long after elapsedRealtime reaches five minutes,
+            // especially when the user unlocks the device later. Android already suppresses
+            // this broadcast for force-stopped packages; honor the user's explicit autostart flags.
 
             val tgPrefs = context.getSharedPreferences(app.gubindpi.data.TgProxySettings.PREFS_NAME, Context.MODE_PRIVATE)
             val tgEnabled = tgPrefs.getBoolean(

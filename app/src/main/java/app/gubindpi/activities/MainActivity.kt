@@ -307,7 +307,8 @@ class MainActivity : BaseActivity() {
             requestBatteryOptimization()
         }
 
-        if (savedInstanceState == null && !TestService.isRunning) {
+        if (savedInstanceState == null &&
+            getPreferences().getBoolean("auto_test_on_start", true) && !TestService.isRunning) {
             // Run the complete strategy scan once for each cold app launch. Activity recreation
             // (rotation/process restoration) has a saved state and must not start a duplicate.
             TestService.start(this)
@@ -802,7 +803,7 @@ class MainActivity : BaseActivity() {
     }
 
     private fun applyStrategy(commandText: String) {
-        getPreferences().edit { putString("byedpi_cmd_args", commandText) }
+        getPreferences().setManualCmdArgs(this, commandText)
 
         updateStrategyButton()
 

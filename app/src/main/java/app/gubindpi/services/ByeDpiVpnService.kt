@@ -12,6 +12,7 @@ import android.os.IBinder
 import android.os.ParcelFileDescriptor
 import android.os.Process
 import android.util.Log
+import android.widget.Toast
 import app.gubindpi.R
 import app.gubindpi.activities.MainActivity
 import app.gubindpi.data.*
@@ -111,7 +112,10 @@ class ByeDpiVpnService : VpnService() {
         builder.addAddress("10.10.10.1", 24)
             .addRoute("0.0.0.0", 0)
             .addDnsServer("198.18.0.2")
-
+        if (configuration.ipv6) {
+            builder.addAddress("fc00::1", 128)
+                .addRoute("::", 0)
+        }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             builder.setMetered(false)
@@ -131,13 +135,19 @@ class ByeDpiVpnService : VpnService() {
             }
 
             "whitelist" -> {
+                var allowedApplications = 0
                 for (packageName in configuration.apps) {
                     if (packageName == applicationContext.packageName) continue
                     try {
                         builder.addAllowedApplication(packageName)
+                        allowedApplications++
                     } catch (e: Exception) {
                         Log.e(TAG, "Не удалось добавить приложение $packageName в белый список", e)
                     }
+                }
+                if (allowedApplications == 0) {
+                    Toast.makeText(this, R.string.vpn_whitelist_empty, Toast.LENGTH_LONG).show()
+                    throw IllegalStateException(getString(R.string.vpn_whitelist_empty))
                 }
             }
 

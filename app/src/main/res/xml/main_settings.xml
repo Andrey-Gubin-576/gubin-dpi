@@ -84,6 +84,13 @@
             android:defaultValue="false" />
 
         <SwitchPreference
+            android:key="auto_test_on_start"
+            android:icon="@drawable/ic_speed"
+            android:title="@string/auto_test_on_start_title"
+            android:summary="@string/auto_test_on_start_summary"
+            android:defaultValue="true" />
+
+        <SwitchPreference
             android:key="auto_connect"
             android:icon="@drawable/ic_autorenew"
             android:title="@string/autoconnect_settings"

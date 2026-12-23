@@ -299,7 +299,7 @@
                             android:contentDescription="@string/tg_proxy_settings"
                             android:padding="12dp"
                             android:src="@drawable/ic_tune"
-                            android:tint="?attr/colorControlNormal" />
+                            app:tint="?attr/colorControlNormal" />
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/tg_open_button"
                             style="@style/Widget.Material3.Button.TextButton"

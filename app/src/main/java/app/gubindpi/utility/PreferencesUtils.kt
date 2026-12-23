@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.PreferenceManager
+import androidx.core.content.edit
 import app.gubindpi.data.Mode
 
 private const val DEFAULT_CMD_ARGS = "-X -Kt,h -At,r,s -s1 -s3+s -s6+s -s9+s -s12+s -s15+s -s20+s -s30+s"
@@ -40,6 +41,15 @@ fun SharedPreferences.getCmdEnable(): Boolean {
 
 fun SharedPreferences.getCmdArgs(): String {
     return getStringNotNull("byedpi_cmd_args", DEFAULT_CMD_ARGS)
+}
+
+/** Persist an explicit user choice for both the fallback and currently active network. */
+fun SharedPreferences.setManualCmdArgs(context: Context, command: String) {
+    val networkKey = "gubin_strategy_${strategyNetworkKey(context)}"
+    edit(commit = true) {
+        putString("byedpi_cmd_args", command)
+        if (command.isBlank()) remove(networkKey) else putString(networkKey, command)
+    }
 }
 
 fun SharedPreferences.checkIpAndPortInCmd(): Pair<String?, String?> {

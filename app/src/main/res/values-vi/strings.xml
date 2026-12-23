@@ -19,6 +19,7 @@
     <string name="open_editor">Trình chỉnh sửa</string>
     <string name="settings">Cài đặt</string>
     <string name="vpn_permission_denied">Không có quyền kích hoạt VPN</string>
+    <string name="vpn_whitelist_empty">Danh sách cho phép trống hoặc không có ứng dụng đã cài. Hãy chọn ít nhất một ứng dụng đã cài.</string>
     <string name="service_restart">Dịch vụ đã được khởi động lại với tham số mới</string>
     <string name="settings_unavailable">Ngắt kết nối trước để truy cập cài đặt</string>
     <string name="title_settings">Cài đặt</string>
@@ -96,6 +97,8 @@
     <string name="autostart_settings">Tự động khởi động dịch vụ khi bật thiết bị</string>
     <string name="autohide_settings">Tự động ẩn ứng dụng sau khi tự khởi động</string>
     <string name="autoconnect_settings">Tự động kết nối khi gubin-dpi khởi động</string>
+    <string name="auto_test_on_start_title">Kiểm tra chiến lược khi mở ứng dụng</string>
+    <string name="auto_test_on_start_summary">Bài kiểm tra đầy đủ có thể tạm ngắt VPN/proxy. Kết quả tốt nhất chỉ được áp dụng khi bật cài đặt dòng lệnh.</string>
     <string name="applist_setting">Bộ lọc ứng dụng</string>
     <string name="apps_select">Chọn ứng dụng</string>
     <string name="search_apps">Tìm kiếm ứng dụng</string>
@@ -247,4 +250,27 @@
     <string name="file_picker_unavailable">Thiết bị không có trình chọn tệp hệ thống. Hãy cấp quyền truy cập tệp cho ứng dụng để tiếp tục.</string>
     <string name="grant_access">Cấp quyền</string>
     <string name="storage_access_not_granted">Chưa cấp quyền truy cập tệp</string>
+
+    <!-- In-app updater -->
+    <string name="check_for_updates">Kiểm tra cập nhật</string>
+    <string name="update_available_title">Có bản cập nhật</string>
+    <string name="update_available_message">Đã tìm thấy phiên bản %1$s. Tải xuống và cài đặt?</string>
+    <string name="update_download_install">Tải xuống và cài đặt</string>
+    <string name="update_later">Để sau</string>
+    <string name="update_release_page">Thông tin bản phát hành</string>
+    <string name="update_downloading_title">Đang tải bản cập nhật</string>
+    <string name="update_downloading">Đang chuẩn bị tải xuống…</string>
+    <string name="update_download_percent">Đã tải: %1$d%%</string>
+    <string name="update_install_permission_title">Cho phép cài đặt</string>
+    <string name="update_install_permission_message">Android sẽ yêu cầu quyền cài đặt ứng dụng từ nguồn này. Hãy bật quyền, sau đó xác nhận cài đặt trong cửa sổ hệ thống.</string>
+    <string name="update_open_settings">Mở cài đặt</string>
+    <string name="update_cancel">Hủy</string>
+    <string name="update_install_permission_denied">Chưa cấp quyền cài đặt</string>
+    <string name="update_download_failed_title">Không thể tải bản cập nhật</string>
+    <string name="update_download_failed_message">Tải xuống hoặc xác minh APK gặp lỗi: %1$s</string>
+    <string name="update_installer_unavailable">Không thể mở trình cài đặt hệ thống</string>
+    <string name="update_open_release_failed">Không thể mở trang bản phát hành</string>
+    <string name="update_open_settings_failed">Không thể mở cài đặt cài đặt ứng dụng</string>
+    <string name="update_no_updates">Đang dùng phiên bản mới nhất</string>
+    <string name="update_check_failed">Không thể kiểm tra cập nhật. Hãy kiểm tra kết nối Internet.</string>
 </resources>

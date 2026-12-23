@@ -18,6 +18,7 @@
     <string name="open_editor">Editör</string>
     <string name="settings">Ayarlar</string>
     <string name="vpn_permission_denied">VPN açma yetkisi yok.</string>
+    <string name="vpn_whitelist_empty">İzin listesi boş veya yüklü uygulama içermiyor. En az bir yüklü uygulama seçin.</string>
     <string name="service_restart">Servis yeni parametrelerle yeniden başlatıldı</string>
     <string name="settings_unavailable">Ayarları açmak için bağlantıyı kesin</string>
     <string name="title_settings">Ayarlar</string>
@@ -95,6 +96,8 @@
     <string name="autostart_settings">Cihaz başlangıcında servisi otomatik başlat</string>
     <string name="autohide_settings">Oto başlatmadan sonra uygulamayı otomatik gizle</string>
     <string name="autoconnect_settings">gubin-dpi açılınca otomatik bağlan</string>
+    <string name="auto_test_on_start_title">Açılışta stratejileri test et</string>
+    <string name="auto_test_on_start_summary">Tam test VPN/proxy bağlantısını kısa süreli kesebilir. En iyi sonuç komut satırı ayarları açıksa uygulanır.</string>
     <string name="applist_setting">Uygulama filtresi</string>
     <string name="apps_select">Uygulama seç</string>
     <string name="search_apps">Uygulama ara</string>
@@ -246,4 +249,27 @@
     <string name="file_picker_unavailable">Cihazda sistem dosya seçicisi yok. Devam etmek için uygulamaya dosya erişimi verin.</string>
     <string name="grant_access">Erişim ver</string>
     <string name="storage_access_not_granted">Dosya erişimi verilmedi</string>
+
+    <!-- In-app updater -->
+    <string name="check_for_updates">Güncellemeleri kontrol et</string>
+    <string name="update_available_title">Güncelleme mevcut</string>
+    <string name="update_available_message">%1$s sürümü bulundu. İndirilip yüklensin mi?</string>
+    <string name="update_download_install">İndir ve yükle</string>
+    <string name="update_later">Daha sonra</string>
+    <string name="update_release_page">Sürüm açıklaması</string>
+    <string name="update_downloading_title">Güncelleme indiriliyor</string>
+    <string name="update_downloading">İndirme hazırlanıyor…</string>
+    <string name="update_download_percent">İndirildi: %1$d%%</string>
+    <string name="update_install_permission_title">Yükleme izni verin</string>
+    <string name="update_install_permission_message">Android, bu kaynaktan uygulama yükleme izni isteyecek. İzni etkinleştirin, ardından sistem penceresinde yüklemeyi onaylayın.</string>
+    <string name="update_open_settings">Ayarları aç</string>
+    <string name="update_cancel">İptal</string>
+    <string name="update_install_permission_denied">Yükleme izni verilmedi</string>
+    <string name="update_download_failed_title">Güncelleme indirilemedi</string>
+    <string name="update_download_failed_message">APK indirme veya doğrulama hatayla sonuçlandı: %1$s</string>
+    <string name="update_installer_unavailable">Sistem yükleyicisi açılamadı</string>
+    <string name="update_open_release_failed">Sürüm sayfası açılamadı</string>
+    <string name="update_open_settings_failed">Uygulama yükleme ayarları açılamadı</string>
+    <string name="update_no_updates">En son sürüm yüklü</string>
+    <string name="update_check_failed">Güncellemeler kontrol edilemedi. İnternet bağlantınızı kontrol edin.</string>
 </resources>

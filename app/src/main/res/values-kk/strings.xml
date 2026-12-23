@@ -18,6 +18,7 @@
     <string name="open_editor">Редакторды</string>
     <string name="settings">Баптаулар</string>
     <string name="vpn_permission_denied">VPN-ды активациялауға рұқсат жоқ</string>
+    <string name="vpn_whitelist_empty">Ақ тізім бос немесе орнатылған қолданбалар жоқ. Кемінде бір орнатылған қолданбаны таңдаңыз.</string>
     <string name="service_restart">Қызмет жаңа параметрлермен қайта іске қосылды</string>
     <string name="settings_unavailable">Баптауға өту үшін ең алдымен сөндірңіз</string>
     <string name="title_settings">Баптаулар</string>
@@ -95,6 +96,8 @@
     <string name="autostart_settings">Құрылғы қосылғанда қолданбаны автоіске қосу</string>
     <string name="autohide_settings">Автоіске қосылғаннан кейін қолданбаны автоматты түрде жасыру</string>
     <string name="autoconnect_settings">gubin-dpi ашылғанда автоматты түрде қосылу</string>
+    <string name="auto_test_on_start_title">Стратегияларды іске қосқанда тексеру</string>
+    <string name="auto_test_on_start_summary">Толық сынақ VPN/проксиді уақытша тоқтатуы мүмкін. Ең жақсы нәтиже пәрмен жолы параметрлері қосулы болса қолданылады.</string>
     <string name="applist_setting">Қолданбалар фильтрі</string>
     <string name="apps_select">Қолданбаларды таңдау</string>
     <string name="search_apps">Қолданбаларды іздеу</string>
@@ -246,4 +249,27 @@
     <string name="file_picker_unavailable">Құрылғыда жүйелік файл таңдау құралы жоқ. Жалғастыру үшін қолданбаға файлдарға рұқсат беріңіз.</string>
     <string name="grant_access">Рұқсат беру</string>
     <string name="storage_access_not_granted">Файлдарға рұқсат берілмеді</string>
+
+    <!-- In-app updater -->
+    <string name="check_for_updates">Жаңартуларды тексеру</string>
+    <string name="update_available_title">Жаңарту қолжетімді</string>
+    <string name="update_available_message">%1$s нұсқасы табылды. Жүктеп алып, орнату керек пе?</string>
+    <string name="update_download_install">Жүктеп алып, орнату</string>
+    <string name="update_later">Кейінірек</string>
+    <string name="update_release_page">Шығарылым сипаттамасы</string>
+    <string name="update_downloading_title">Жаңарту жүктелуде</string>
+    <string name="update_downloading">Жүктеуге дайындалуда…</string>
+    <string name="update_download_percent">Жүктелді: %1$d%%</string>
+    <string name="update_install_permission_title">Орнатуға рұқсат беріңіз</string>
+    <string name="update_install_permission_message">Android осы көзден қолданбаларды орнатуға рұқсат сұрайды. Рұқсатты қосып, жүйелік терезеде орнатуды растаңыз.</string>
+    <string name="update_open_settings">Параметрлерді ашу</string>
+    <string name="update_cancel">Бас тарту</string>
+    <string name="update_install_permission_denied">Орнатуға рұқсат берілмеді</string>
+    <string name="update_download_failed_title">Жаңартуды жүктеу мүмкін болмады</string>
+    <string name="update_download_failed_message">APK жүктеу немесе тексеру қатемен аяқталды: %1$s</string>
+    <string name="update_installer_unavailable">Жүйелік орнатқышты ашу мүмкін болмады</string>
+    <string name="update_open_release_failed">Шығарылым бетін ашу мүмкін болмады</string>
+    <string name="update_open_settings_failed">Қолданбаларды орнату параметрлерін ашу мүмкін болмады</string>
+    <string name="update_no_updates">Соңғы нұсқа орнатылған</string>
+    <string name="update_check_failed">Жаңартуларды тексеру мүмкін болмады. Интернет байланысын тексеріңіз.</string>
 </resources>

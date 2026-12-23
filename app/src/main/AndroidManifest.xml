@@ -59,7 +59,7 @@
         <activity
             android:name=".activities.ToggleActivity"
             android:theme="@android:style/Theme.NoDisplay"
-            android:exported="true"
+            android:exported="false"
             android:excludeFromRecents="true"
             android:noHistory="true"
             android:taskAffinity=""
