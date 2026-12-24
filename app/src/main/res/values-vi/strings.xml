@@ -218,6 +218,7 @@
     <string name="diagnostic_vpn_allowed">đã cấp</string>
     <string name="diagnostic_vpn_denied">không được phép</string>
     <string name="dns_custom">Tùy chỉnh</string>
+    <string name="dns_custom_unencrypted_warning">Địa chỉ DNS tùy chỉnh được sử dụng mà không mã hóa (DNS thông thường trên cổng 53).</string>
     <string name="main_strategy_picker">Thay đổi cài đặt</string>
     <string name="main_strategy_no_pinned">Ghim các chiến lược bạn cần trong trình chỉnh sửa</string>
     <string name="diagnostics">Chẩn đoán</string>

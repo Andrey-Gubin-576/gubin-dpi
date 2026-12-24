@@ -217,6 +217,7 @@
     <string name="diagnostic_vpn_allowed">verildi</string>
     <string name="diagnostic_vpn_denied">izin verilmedi</string>
     <string name="dns_custom">Özel</string>
+    <string name="dns_custom_unencrypted_warning">Özel DNS adresi şifreleme olmadan kullanılır (53 numaralı bağlantı noktasında düz DNS).</string>
     <string name="main_strategy_picker">Ayarları değiştir</string>
     <string name="main_strategy_no_pinned">İhtiyacınız olan stratejileri düzenleyicide sabitleyin</string>
     <string name="diagnostics">Tanılama</string>

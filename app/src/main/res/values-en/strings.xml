@@ -217,6 +217,7 @@
     <string name="diagnostic_vpn_allowed">granted</string>
     <string name="diagnostic_vpn_denied">not allowed</string>
     <string name="dns_custom">Custom</string>
+    <string name="dns_custom_unencrypted_warning">Custom DNS address is used without encryption (plain DNS on port 53).</string>
     <string name="main_strategy_picker">Change strategy</string>
     <string name="main_strategy_no_pinned">Pin the strategies you need in the editor</string>
     <string name="diagnostics">Diagnostics</string>

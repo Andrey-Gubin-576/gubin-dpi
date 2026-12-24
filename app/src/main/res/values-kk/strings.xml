@@ -217,6 +217,7 @@
     <string name="diagnostic_vpn_allowed">берілген</string>
     <string name="diagnostic_vpn_denied">рұқсат етілмеген</string>
     <string name="dns_custom">Таңдамалы</string>
+    <string name="dns_custom_unencrypted_warning">Таңдамалы DNS мекенжайы шифрлаусыз пайдаланылады (53-порттағы кәдімгі DNS).</string>
     <string name="main_strategy_picker">Параметрлерді өзгерту</string>
     <string name="main_strategy_no_pinned">Қажетті стратегияларды редакторда бекітіңіз</string>
     <string name="diagnostics">Диагностика</string>
