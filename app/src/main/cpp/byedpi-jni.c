@@ -7,6 +7,7 @@
 #include <arpa/inet.h>
 
 #include "byedpi/error.h"
+#include "byedpi/params.h"
 #include "main.h"
 
 extern int server_fd;
@@ -99,8 +100,8 @@ JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *reserved) {
     jclass local_class = (*env)->FindClass(env, "app/gubindpi/core/DnsBridge");
     if (!local_class) return JNI_ERR;
     gubin_dns_bridge_class = (jclass)(*env)->NewGlobalRef(env, local_class);
-    gubin_dns_resolve_method = (*env)->GetStaticMethodID(env, local_class, "resolveIpv4",
-            "(Ljava/lang/String;)Ljava/lang/String;");
+    gubin_dns_resolve_method = (*env)->GetStaticMethodID(env, local_class, "resolveAddress",
+            "(Ljava/lang/String;Z)Ljava/lang/String;");
     gubin_dns_configured_method = (*env)->GetStaticMethodID(env, local_class,
             "hasConfiguredResolver", "()Z");
     (*env)->DeleteLocalRef(env, local_class);
@@ -155,7 +156,7 @@ int gubin_dns_resolver_configured(void) {
     return configured == JNI_TRUE;
 }
 
-int gubin_doh_resolve(const char *host, void *out_addr) {
+int gubin_doh_resolve(const char *host, union sockaddr_u *out_addr, int prefer_ipv6) {
     if (!host || !out_addr) return 0;
     int attached;
     JNIEnv *env = gubin_get_env(&attached);
@@ -170,17 +171,17 @@ int gubin_doh_resolve(const char *host, void *out_addr) {
         return 0;
     }
     jstring result = (jstring)(*env)->CallStaticObjectMethod(env, gubin_dns_bridge_class,
-            gubin_dns_resolve_method, jhost);
-    int ok = 0;
+            gubin_dns_resolve_method, jhost, prefer_ipv6 ? JNI_TRUE : JNI_FALSE);
+    int resolved_family = 0;
     if ((*env)->ExceptionCheck(env)) {
         (*env)->ExceptionClear(env);
     } else if (result) {
         const char *ip = (*env)->GetStringUTFChars(env, result, NULL);
         if (ip) {
-            struct in_addr parsed;
-            if (inet_pton(AF_INET, ip, &parsed) == 1) {
-                memcpy(out_addr, &parsed, sizeof(parsed));
-                ok = 1;
+            if (inet_pton(AF_INET, ip, &out_addr->in.sin_addr) == 1) {
+                resolved_family = AF_INET;
+            } else if (prefer_ipv6 && inet_pton(AF_INET6, ip, &out_addr->in6.sin6_addr) == 1) {
+                resolved_family = AF_INET6;
             }
             (*env)->ReleaseStringUTFChars(env, result, ip);
         }
@@ -188,6 +189,6 @@ int gubin_doh_resolve(const char *host, void *out_addr) {
     }
     (*env)->DeleteLocalRef(env, jhost);
     gubin_release_env(attached);
-    return ok;
+    return resolved_family;
 }
 #endif

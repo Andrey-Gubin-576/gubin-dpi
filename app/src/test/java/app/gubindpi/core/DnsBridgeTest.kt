@@ -1,6 +1,7 @@
 package app.gubindpi.core
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -22,6 +23,21 @@ class DnsBridgeTest {
     }
 
     @Test
+    fun `parses AAAA answers and rejects the wrong requested type`() {
+        val ipv6Bytes = byteArrayOf(
+            0x20, 0x01, 0x0d, 0xb8.toByte(), 0, 0, 0, 0,
+            0, 0, 0, 0, 0, 0, 0, 1,
+        )
+        val answer = DnsBridge.parseAddress(
+            response(recordType = 28, rdata = ipv6Bytes), transactionId, 28,
+        )
+
+        assertNotNull(answer)
+        assertEquals("2001:db8:0:0:0:0:0:1", answer)
+        assertNull(DnsBridge.parseAddress(response(recordType = 28, rdata = ipv6Bytes), transactionId, 1))
+    }
+
+    @Test
     fun `rejects mismatched id error response and truncated data`() {
         assertNull(DnsBridge.parseA(response(), transactionId + 1))
         assertNull(DnsBridge.parseA(response(flags = 0x8183), transactionId))
@@ -37,7 +53,11 @@ class DnsBridgeTest {
         assertNull(DnsBridge.parseA(nonAQuestion, transactionId))
     }
 
-    private fun response(flags: Int = 0x8180): ByteArray = byteArrayOf(
+    private fun response(
+        flags: Int = 0x8180,
+        recordType: Int = 1,
+        rdata: ByteArray = byteArrayOf(93.toByte(), 184.toByte(), 216.toByte(), 34),
+    ): ByteArray = byteArrayOf(
         (transactionId ushr 8).toByte(), transactionId.toByte(),
         (flags ushr 8).toByte(), flags.toByte(),
         0, 1, // QDCOUNT
@@ -46,11 +66,10 @@ class DnsBridgeTest {
         0, 0, // ARCOUNT
         7, 'e'.code.toByte(), 'x'.code.toByte(), 'a'.code.toByte(), 'm'.code.toByte(), 'p'.code.toByte(), 'l'.code.toByte(), 'e'.code.toByte(),
         3, 'c'.code.toByte(), 'o'.code.toByte(), 'm'.code.toByte(), 0,
-        0, 1, 0, 1, // QTYPE/QCLASS
+        (recordType shr 8).toByte(), recordType.toByte(), 0, 1, // QTYPE/QCLASS
         0xc0.toByte(), 12, // compressed name pointer to question
-        0, 1, 0, 1, // TYPE A, CLASS IN
+        (recordType shr 8).toByte(), recordType.toByte(), 0, 1, // TYPE, CLASS IN
         0, 0, 0, 60, // TTL
-        0, 4, // RDLENGTH
-        93, 184.toByte(), 216.toByte(), 34,
-    )
+        (rdata.size shr 8).toByte(), rdata.size.toByte(), // RDLENGTH
+    ) + rdata
 }

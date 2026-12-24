@@ -31,6 +31,8 @@ object DnsBridge {
     private const val CONNECT_TIMEOUT_MS = 700L
     private const val READ_TIMEOUT_MS = 1_000L
     private const val CALL_TIMEOUT_MS = 1_800L
+    private const val DNS_TYPE_A = 1
+    private const val DNS_TYPE_AAAA = 28
     private val cache = ConcurrentHashMap<String, Pair<Long, String>>()
     private val negativeCache = ConcurrentHashMap<String, Long>()
     private val resolverCooldown = ConcurrentHashMap<String, Long>()
@@ -64,49 +66,58 @@ object DnsBridge {
     fun hasConfiguredResolver(): Boolean = configuredDnsServer != null
 
     @JvmStatic
-    fun resolveIpv4(host: String): String? {
+    fun resolveAddress(host: String, preferIpv6: Boolean): String? {
         val normalized = try {
             IDN.toASCII(host.trimEnd('.'), IDN.USE_STD3_ASCII_RULES).lowercase()
         } catch (_: IllegalArgumentException) {
             return null
         }
         if (normalized.isEmpty() || normalized.length > 253) return null
+        val cacheKey = "$normalized|${if (preferIpv6) "dual" else "ipv4"}"
         val now = System.currentTimeMillis()
-        cache[normalized]?.takeIf { it.first > now }?.let { return it.second }
-        negativeCache[normalized]?.let { expires ->
+        cache[cacheKey]?.takeIf { it.first > now }?.let { return it.second }
+        negativeCache[cacheKey]?.let { expires ->
             if (expires > now) return null
-            negativeCache.remove(normalized, expires)
+            negativeCache.remove(cacheKey, expires)
         }
         val resolver = configuredDnsServer ?: return null
         if ((resolverCooldown[resolver] ?: 0L) > now) {
-            rememberFailure(normalized, now)
+            rememberFailure(cacheKey, now)
             return null
         }
 
-        return try {
-            // This JNI callback is synchronous. Bound the request, then fail closed rather
-            // than falling through to getaddrinfo and exposing the hostname to system DNS.
-            val endpoint = dohEndpoints[resolver]
-            val answer = if (endpoint != null) queryDoh(normalized, endpoint)
-                else queryDnsServer(normalized, resolver)
-            if (configuredDnsServer != resolver) return null
-            if (answer == null) {
-                rememberFailure(normalized, System.currentTimeMillis())
-                null
-            } else {
-                negativeCache.remove(normalized)
-                rememberSuccess(normalized, answer)
-                answer
+        // When IPv6 is enabled, ask the selected resolver for AAAA first, then A.
+        // This supports IPv6-only names without falling back to system DNS.
+        val recordTypes = if (preferIpv6) listOf(DNS_TYPE_AAAA, DNS_TYPE_A) else listOf(DNS_TYPE_A)
+        val endpoint = dohEndpoints[resolver]
+        var lastError: Exception? = null
+        for (recordType in recordTypes) {
+            try {
+                val answer = if (endpoint != null) queryDoh(normalized, endpoint, recordType)
+                    else queryDnsServer(normalized, resolver, recordType)
+                if (configuredDnsServer != resolver) return null
+                if (answer != null) {
+                    negativeCache.remove(cacheKey)
+                    rememberSuccess(cacheKey, answer)
+                    return answer
+                }
+            } catch (e: Exception) {
+                lastError = e
             }
-        } catch (e: Exception) {
-            if (configuredDnsServer == resolver) {
-                resolverCooldown[resolver] = System.currentTimeMillis() + RESOLVER_COOLDOWN_MS
-                rememberFailure(normalized, System.currentTimeMillis())
-                Log.w(TAG, "DNS lookup via $resolver failed for $normalized", e)
-            }
-            null
         }
+        if (configuredDnsServer != resolver) return null
+        val failedAt = System.currentTimeMillis()
+        rememberFailure(cacheKey, failedAt)
+        if (lastError != null) {
+            resolverCooldown[resolver] = failedAt + RESOLVER_COOLDOWN_MS
+            Log.w(TAG, "DNS lookup via $resolver failed for $normalized", lastError)
+        }
+        return null
     }
+
+    /** Compatibility wrapper for callers and tests that explicitly need an IPv4 result. */
+    @JvmStatic
+    fun resolveIpv4(host: String): String? = resolveAddress(host, preferIpv6 = false)
 
     internal fun dohHostnameForAddress(address: String): String? = dohEndpoints[address]?.hostname
 
@@ -145,7 +156,7 @@ object DnsBridge {
         }
     }
 
-    private fun queryDnsServer(host: String, server: String): String? {
+    private fun queryDnsServer(host: String, server: String, recordType: Int): String? {
         val address = when {
             server.contains(':') -> InetAddress.getByName(server)
             server.matches(Regex("[0-9]{1,3}(?:\\.[0-9]{1,3}){3}")) &&
@@ -153,7 +164,7 @@ object DnsBridge {
             else -> throw IllegalArgumentException("DNS server must be a numeric IP address")
         }
         val id = random.nextInt(65_536)
-        val query = dnsQuery(host, id)
+        val query = dnsQuery(host, id, recordType)
         val response = ByteArray(MAX_DNS_MESSAGE_BYTES)
         DatagramSocket().use { socket ->
             socket.soTimeout = READ_TIMEOUT_MS.toInt()
@@ -162,16 +173,16 @@ object DnsBridge {
             socket.send(DatagramPacket(query, query.size))
             val packet = DatagramPacket(response, response.size)
             socket.receive(packet)
-            return parseA(packet.data.copyOf(packet.length), id)
+            return parseAddress(packet.data.copyOf(packet.length), id, recordType)
         }
     }
 
-    private fun queryDoh(host: String, endpoint: DohEndpoint): String? {
+    private fun queryDoh(host: String, endpoint: DohEndpoint, recordType: Int): String? {
         val id = random.nextInt(65_536)
         val request = Request.Builder()
             .url("https://${endpoint.hostname}/dns-query")
             .header("Accept", "application/dns-message")
-            .post(dnsQuery(host, id).toRequestBody(randomDnsMediaType))
+            .post(dnsQuery(host, id, recordType).toRequestBody(randomDnsMediaType))
             .build()
         clientFor(endpoint).newCall(request).execute().use { response ->
             if (!response.isSuccessful) throw IOException("DoH server returned HTTP ${response.code}")
@@ -183,7 +194,7 @@ object DnsBridge {
             if (body.contentLength() > MAX_DNS_MESSAGE_BYTES) throw IOException("DoH response is too large")
             val bytes = body.byteStream().use { readBounded(it, MAX_DNS_MESSAGE_BYTES) }
             if (bytes.size !in 12..MAX_DNS_MESSAGE_BYTES) throw IOException("DoH response length is invalid")
-            return parseA(bytes, id)
+            return parseAddress(bytes, id, recordType)
         }
     }
 
@@ -200,7 +211,7 @@ object DnsBridge {
         return output.toByteArray()
     }
 
-    private fun dnsQuery(host: String, id: Int): ByteArray {
+    private fun dnsQuery(host: String, id: Int, recordType: Int): ByteArray {
         val out = ByteArrayOutputStream()
         out.write(id shr 8); out.write(id)
         out.write(1); out.write(0) // standard recursive query
@@ -217,21 +228,26 @@ object DnsBridge {
             out.write(bytes.size)
             out.write(bytes)
         }
-        out.write(0); out.write(0); out.write(1) // QTYPE A
+        out.write(recordType shr 8); out.write(recordType) // QTYPE
         out.write(0); out.write(1) // QCLASS IN
         return out.toByteArray()
     }
 
-    internal fun parseA(data: ByteArray, id: Int): String? {
+    internal fun parseA(data: ByteArray, id: Int): String? =
+        parseAddress(data, id, DNS_TYPE_A)
+
+    internal fun parseAddress(data: ByteArray, id: Int, expectedType: Int): String? {
+        if (expectedType != DNS_TYPE_A && expectedType != DNS_TYPE_AAAA) return null
         if (data.size < 12 || u16(data, 0) != id) return null
         val flags = u16(data, 2)
         if (flags and 0x8000 == 0 || flags and 0x7800 != 0 || flags and 0x0200 != 0 || flags and 0x000f != 0) return null
         val questions = u16(data, 4)
         if (questions != 1) return null
         var p = skipName(data, 12) ?: return null
-        if (p + 4 > data.size || u16(data, p) != 1 || u16(data, p + 2) != 1) return null
+        if (p + 4 > data.size || u16(data, p) != expectedType || u16(data, p + 2) != 1) return null
         p += 4
 
+        val expectedLength = if (expectedType == DNS_TYPE_A) 4 else 16
         val answers = u16(data, 6)
         repeat(answers) {
             p = skipName(data, p) ?: return null
@@ -241,8 +257,8 @@ object DnsBridge {
             val dataLength = u16(data, p + 8)
             p += 10
             if (p + dataLength > data.size) return null
-            if (type == 1 && klass == 1 && dataLength == 4) {
-                return InetAddress.getByAddress(data.copyOfRange(p, p + 4)).hostAddress
+            if (type == expectedType && klass == 1 && dataLength == expectedLength) {
+                return InetAddress.getByAddress(data.copyOfRange(p, p + dataLength)).hostAddress
             }
             p += dataLength
         }

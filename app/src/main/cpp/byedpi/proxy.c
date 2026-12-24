@@ -14,7 +14,7 @@
 #include "packets.h"
 
 #ifdef ANDROID_APP
-extern int gubin_doh_resolve(const char *host, void *out_addr);
+extern int gubin_doh_resolve(const char *host, union sockaddr_u *out_addr, int prefer_ipv6);
 extern int gubin_dns_resolver_configured(void);
 #endif
 
@@ -153,7 +153,7 @@ static inline int nb_socket(int domain, int type)
 
 
 #ifdef ANDROID_APP
-extern int gubin_doh_resolve(const char *host, void *out_addr);
+extern int gubin_doh_resolve(const char *host, union sockaddr_u *out_addr, int prefer_ipv6);
 #endif
 
 static int resolve(const char *chost, int len, 
@@ -177,8 +177,11 @@ static int resolve(const char *chost, int len,
     if (params.resolve) {
         struct in_addr test_ip;
         if (inet_pton(AF_INET, host, &test_ip) != 1 && strchr(host, ':') == NULL) {
-            if (gubin_doh_resolve(host, &addr->in.sin_addr) == 1) {
-                addr->in.sin_family = AF_INET;
+            memset(addr, 0, sizeof(*addr));
+            int resolved_family = gubin_doh_resolve(host, addr, params.ipv6);
+            if (resolved_family == AF_INET || resolved_family == AF_INET6) {
+                if (resolved_family == AF_INET6 && !params.ipv6) return -1;
+                addr->sa.sa_family = resolved_family;
                 return 0;
             }
             if (gubin_dns_resolver_configured()) return -1;
