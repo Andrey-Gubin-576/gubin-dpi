@@ -15,6 +15,11 @@ static int proxy_started;
 static int proxy_running;
 static JavaVM *gubin_vm;
 volatile int g_gubin_block_quic = 0;
+#ifdef ANDROID_APP
+static jclass gubin_dns_bridge_class;
+static jmethodID gubin_dns_resolve_method;
+static jmethodID gubin_dns_configured_method;
+#endif
 
 int __wrap_daemon(__attribute__((unused)) int nochdir, __attribute__((unused)) int noclose) {
     LOG(LOG_S, "daemon mode is not supported in the native worker");
@@ -88,6 +93,22 @@ Java_app_gubindpi_core_ByeDpiProxy_jniStopProxy(__attribute__((unused)) JNIEnv *
 JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *reserved) {
     (void)reserved;
     gubin_vm = vm;
+#ifdef ANDROID_APP
+    JNIEnv *env = NULL;
+    if ((*vm)->GetEnv(vm, (void **)&env, JNI_VERSION_1_6) != JNI_OK || !env) return JNI_ERR;
+    jclass local_class = (*env)->FindClass(env, "app/gubindpi/core/DnsBridge");
+    if (!local_class) return JNI_ERR;
+    gubin_dns_bridge_class = (jclass)(*env)->NewGlobalRef(env, local_class);
+    gubin_dns_resolve_method = (*env)->GetStaticMethodID(env, local_class, "resolveIpv4",
+            "(Ljava/lang/String;)Ljava/lang/String;");
+    gubin_dns_configured_method = (*env)->GetStaticMethodID(env, local_class,
+            "hasConfiguredResolver", "()Z");
+    (*env)->DeleteLocalRef(env, local_class);
+    if (!gubin_dns_bridge_class || !gubin_dns_resolve_method || !gubin_dns_configured_method) {
+        if ((*env)->ExceptionCheck(env)) (*env)->ExceptionClear(env);
+        return JNI_ERR;
+    }
+#endif
     return JNI_VERSION_1_6;
 }
 
@@ -99,19 +120,57 @@ Java_app_gubindpi_core_ByeDpiProxy_jniSetBlockQuic(JNIEnv *env,
 }
 
 #ifdef ANDROID_APP
-int gubin_doh_resolve(const char *host, void *out_addr) {
-    if (!gubin_vm || !host || !out_addr) return 0;
+static JNIEnv *gubin_get_env(int *attached) {
+    *attached = 0;
+    if (!gubin_vm) return NULL;
     JNIEnv *env = NULL;
-    if ((*gubin_vm)->GetEnv(gubin_vm, (void **)&env, JNI_VERSION_1_6) != JNI_OK || !env)
+    jint status = (*gubin_vm)->GetEnv(gubin_vm, (void **)&env, JNI_VERSION_1_6);
+    if (status == JNI_OK) return env;
+    if (status == JNI_EDETACHED &&
+        (*gubin_vm)->AttachCurrentThread(gubin_vm, &env, NULL) == JNI_OK) {
+        *attached = 1;
+        return env;
+    }
+    return NULL;
+}
+
+static void gubin_release_env(int attached) {
+    if (attached && gubin_vm) (*gubin_vm)->DetachCurrentThread(gubin_vm);
+}
+
+int gubin_dns_resolver_configured(void) {
+    int attached;
+    JNIEnv *env = gubin_get_env(&attached);
+    if (!env || !gubin_dns_bridge_class || !gubin_dns_configured_method) {
+        gubin_release_env(attached);
         return 0;
-    jclass cls = (*env)->FindClass(env, "app/gubindpi/core/DnsBridge");
-    if (!cls) { (*env)->ExceptionClear(env); return 0; }
-    jmethodID method = (*env)->GetStaticMethodID(env, cls, "resolveIpv4",
-            "(Ljava/lang/String;)Ljava/lang/String;");
-    if (!method) { (*env)->ExceptionClear(env); (*env)->DeleteLocalRef(env, cls); return 0; }
+    }
+    jboolean configured = (*env)->CallStaticBooleanMethod(env, gubin_dns_bridge_class,
+            gubin_dns_configured_method);
+    if ((*env)->ExceptionCheck(env)) {
+        (*env)->ExceptionClear(env);
+        configured = JNI_FALSE;
+    }
+    gubin_release_env(attached);
+    return configured == JNI_TRUE;
+}
+
+int gubin_doh_resolve(const char *host, void *out_addr) {
+    if (!host || !out_addr) return 0;
+    int attached;
+    JNIEnv *env = gubin_get_env(&attached);
+    if (!env || !gubin_dns_bridge_class || !gubin_dns_resolve_method) {
+        gubin_release_env(attached);
+        return 0;
+    }
     jstring jhost = (*env)->NewStringUTF(env, host);
-    if (!jhost) { (*env)->DeleteLocalRef(env, cls); return 0; }
-    jstring result = (jstring)(*env)->CallStaticObjectMethod(env, cls, method, jhost);
+    if (!jhost) {
+        if ((*env)->ExceptionCheck(env)) (*env)->ExceptionClear(env);
+        gubin_release_env(attached);
+        return 0;
+    }
+    jstring result = (jstring)(*env)->CallStaticObjectMethod(env, gubin_dns_bridge_class,
+            gubin_dns_resolve_method, jhost);
     int ok = 0;
     if ((*env)->ExceptionCheck(env)) {
         (*env)->ExceptionClear(env);
@@ -128,7 +187,7 @@ int gubin_doh_resolve(const char *host, void *out_addr) {
         (*env)->DeleteLocalRef(env, result);
     }
     (*env)->DeleteLocalRef(env, jhost);
-    (*env)->DeleteLocalRef(env, cls);
+    gubin_release_env(attached);
     return ok;
 }
 #endif

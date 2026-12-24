@@ -192,7 +192,8 @@ class MainSettingsFragment : PreferenceFragmentCompat() {
 
     private fun dnsSummary(): String {
         val ip = sharedPreferences?.getStringNotNull("dns_ip", "1.1.1.1") ?: "1.1.1.1"
-        val preset = dnsPresets.firstOrNull { it.first == ip } ?: return ip
+        val preset = dnsPresets.firstOrNull { it.first == ip }
+            ?: return "$ip — ${getString(R.string.dns_custom_unencrypted_warning)}"
         return if (preset.first.isBlank()) preset.second else "${preset.second} ($ip)"
     }
 

@@ -8,6 +8,15 @@ class DnsBridgeTest {
     private val transactionId = 0x4a21
 
     @Test
+    fun `maps built in DNS presets to their DoH hostnames`() {
+        assertEquals("cloudflare-dns.com", DnsBridge.dohHostnameForAddress("1.1.1.1"))
+        assertEquals("dns.google", DnsBridge.dohHostnameForAddress("8.8.8.8"))
+        assertEquals("dns.quad9.net", DnsBridge.dohHostnameForAddress("9.9.9.9"))
+        assertEquals("common.dot.dns.yandex.net", DnsBridge.dohHostnameForAddress("77.88.8.8"))
+        assertNull(DnsBridge.dohHostnameForAddress("192.0.2.1"))
+    }
+
+    @Test
     fun `parses a compressed A answer`() {
         assertEquals("93.184.216.34", DnsBridge.parseA(response(), transactionId))
     }

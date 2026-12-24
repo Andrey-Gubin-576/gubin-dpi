@@ -4,7 +4,10 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.net.VpnService
+import android.os.Build
+import android.provider.Settings
 import android.util.Log
+import androidx.core.content.edit
 import app.gubindpi.data.Mode
 import app.gubindpi.data.START_ACTION
 import app.gubindpi.services.ServiceManager
@@ -25,9 +28,18 @@ class BootReceiver : BroadcastReceiver() {
             intent.action == Intent.ACTION_REBOOT ||
             intent.action == "android.intent.action.QUICKBOOT_POWERON") {
 
-            // BOOT_COMPLETED can arrive long after elapsedRealtime reaches five minutes,
-            // especially when the user unlocks the device later. Android already suppresses
-            // this broadcast for force-stopped packages; honor the user's explicit autostart flags.
+            // Android 15 may redeliver BOOT_COMPLETED when the user brings a stopped app
+            // back to life. Ignore same-boot duplicates, but still handle a genuinely new boot.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                val bootCount = Settings.Global.getInt(
+                    context.contentResolver, Settings.Global.BOOT_COUNT, -1,
+                )
+                if (bootCount >= 0) {
+                    val prefs = context.getPreferences()
+                    if (prefs.getInt("last_autostart_boot_count", -1) == bootCount) return
+                    prefs.edit { putInt("last_autostart_boot_count", bootCount) }
+                }
+            }
 
             val tgPrefs = context.getSharedPreferences(app.gubindpi.data.TgProxySettings.PREFS_NAME, Context.MODE_PRIVATE)
             val tgEnabled = tgPrefs.getBoolean(

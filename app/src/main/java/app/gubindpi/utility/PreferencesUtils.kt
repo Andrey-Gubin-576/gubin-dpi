@@ -46,9 +46,11 @@ fun SharedPreferences.getCmdArgs(): String {
 /** Persist an explicit user choice for both the fallback and currently active network. */
 fun SharedPreferences.setManualCmdArgs(context: Context, command: String) {
     val networkKey = "gubin_strategy_${strategyNetworkKey(context)}"
+    val strategyKeys = all.keys.filter { it.startsWith("gubin_strategy_") }
     edit(commit = true) {
         putString("byedpi_cmd_args", command)
-        if (command.isBlank()) remove(networkKey) else putString(networkKey, command)
+        strategyKeys.forEach { key -> remove(key) }
+        if (command.isNotBlank()) putString(networkKey, command)
     }
 }
 

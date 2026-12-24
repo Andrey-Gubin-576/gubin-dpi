@@ -720,7 +720,11 @@ class MainActivity : BaseActivity() {
         binding.cmdButtonsRow.visibility = View.VISIBLE
 
         val pinned = historyUtils.getPinnedHistory()
-        val currentCmdArgs = getPreferences().getCmdArgs()
+        val preferences = getPreferences()
+        val fallback = preferences.getCmdArgs()
+        val currentCmdArgs = preferences.getString(
+            "gubin_strategy_${app.gubindpi.utility.strategyNetworkKey(this)}", fallback,
+        ) ?: fallback
 
         val matched = pinned.find { it.text == currentCmdArgs }
         val name = matched?.name?.takeIf { it.isNotBlank() }

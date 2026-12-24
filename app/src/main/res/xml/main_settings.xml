@@ -49,6 +49,7 @@
         <EditTextPreference
             android:key="dns_ip"
             android:title="@string/dbs_ip_setting"
+            android:dialogMessage="@string/dns_custom_unencrypted_warning"
             android:defaultValue="1.1.1.1" />
 
         <SwitchPreference

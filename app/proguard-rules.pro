@@ -4,6 +4,7 @@
 }
 
 -keep class app.gubindpi.core.ByeDpiProxy { *; }
+-keep class app.gubindpi.core.DnsBridge { *; }
 
 -keep,allowoptimization class app.gubindpi.core.TProxyService { *; }
 -keep,allowoptimization class app.gubindpi.activities.** { *; }

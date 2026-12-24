@@ -264,12 +264,10 @@ class TestService : Service() {
                                     if (best != null) {
                                         val preferences = getPreferences()
                                         val network = strategyNetworkKey()
-                                        val commandSettingsEnabled = preferences.getCmdEnable()
                                         preferences.edit(commit = true) {
+                                            // Keep the auto-tested result scoped to this network;
+                                            // the global command is the user's manual fallback.
                                             putString("gubin_strategy_$network", best.command)
-                                            if (commandSettingsEnabled) {
-                                                putString("byedpi_cmd_args", best.command)
-                                            }
                                         }
                                     }
                                 }

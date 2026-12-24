@@ -13,6 +13,11 @@
 #include "error.h"
 #include "packets.h"
 
+#ifdef ANDROID_APP
+extern int gubin_doh_resolve(const char *host, void *out_addr);
+extern int gubin_dns_resolver_configured(void);
+#endif
+
 #ifdef _WIN32
     #include <winsock2.h>
     #include <ws2tcpip.h>
@@ -171,11 +176,12 @@ static int resolve(const char *chost, int len,
 #ifdef ANDROID_APP
     if (params.resolve) {
         struct in_addr test_ip;
-        if (inet_pton(AF_INET, host, &test_ip) != 1) {
+        if (inet_pton(AF_INET, host, &test_ip) != 1 && strchr(host, ':') == NULL) {
             if (gubin_doh_resolve(host, &addr->in.sin_addr) == 1) {
                 addr->in.sin_family = AF_INET;
                 return 0;
             }
+            if (gubin_dns_resolver_configured()) return -1;
         }
     }
 #endif

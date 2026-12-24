@@ -217,6 +217,7 @@
     <string name="diagnostic_vpn_allowed">предоставлено</string>
     <string name="diagnostic_vpn_denied">не разрешено</string>
     <string name="dns_custom">Свой</string>
+    <string name="dns_custom_unencrypted_warning">Свой DNS-адрес используется без шифрования (обычный DNS, порт 53).</string>
     <string name="main_strategy_picker">Сменить стратегию</string>
     <string name="main_strategy_no_pinned">Закрепите нужные стратегии в редакторе</string>
     <string name="diagnostics">Диагностика</string>

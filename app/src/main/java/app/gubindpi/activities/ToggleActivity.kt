@@ -116,8 +116,12 @@ class ToggleActivity : Activity() {
     }
 
     private fun updateStrategy(strategy: String?): Boolean {
-        val current = prefs.getCmdArgs()
-        if (strategy != null && strategy != current) {
+        if (strategy == null) return false
+        val fallback = prefs.getCmdArgs()
+        val networkKey = "gubin_strategy_${app.gubindpi.utility.strategyNetworkKey(this)}"
+        val current = prefs.getString(networkKey, fallback) ?: fallback
+        val hasNetworkOverrides = prefs.all.keys.any { it.startsWith("gubin_strategy_") }
+        if (strategy != current || hasNetworkOverrides) {
             prefs.setManualCmdArgs(this, strategy)
             Log.i(TAG, "Strategy updated to: $strategy")
             return true

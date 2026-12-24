@@ -1,6 +1,5 @@
 package app.gubindpi.core
 
-import android.os.Build
 import android.util.Log
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -10,42 +9,43 @@ import java.net.InetAddress
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetSocketAddress
-import java.net.Socket
+import java.net.UnknownHostException
 import java.nio.charset.StandardCharsets
 import java.security.SecureRandom
-import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.RejectedExecutionException
-import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
-import javax.net.ssl.HttpsURLConnection
-import javax.net.ssl.SNIHostName
-import javax.net.ssl.SSLPeerUnverifiedException
-import javax.net.ssl.SSLSocket
-import javax.net.ssl.SSLSocketFactory
+import okhttp3.Dns
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 
-/** Non-blocking direct-IP DNS bridge for byedpi's synchronous IPv4 resolver callback. */
+/** Resolves through the selected server before the native resolver may use system DNS. */
 object DnsBridge {
-    private const val TAG = "GubinDoH"
-    private const val DOH_HOST = "cloudflare-dns.com"
-    private const val DOH_IP = "1.1.1.1"
+    private const val TAG = "GubinDNS"
     private const val MAX_DNS_MESSAGE_BYTES = 65_535
     private const val MAX_CACHE_ENTRIES = 1_024
     private const val NEGATIVE_CACHE_MS = 5_000L
     private const val RESOLVER_COOLDOWN_MS = 30_000L
-    private const val CONNECT_TIMEOUT_MS = 700
-    private const val READ_TIMEOUT_MS = 1_000
+    private const val CONNECT_TIMEOUT_MS = 700L
+    private const val READ_TIMEOUT_MS = 1_000L
+    private const val CALL_TIMEOUT_MS = 1_800L
     private val cache = ConcurrentHashMap<String, Pair<Long, String>>()
     private val negativeCache = ConcurrentHashMap<String, Long>()
     private val resolverCooldown = ConcurrentHashMap<String, Long>()
-    private val inFlight = ConcurrentHashMap<String, Boolean>()
-    private val resolverExecutor = ThreadPoolExecutor(
-        1, 1, 0L, TimeUnit.MILLISECONDS, ArrayBlockingQueue(128),
-        { runnable -> Thread(runnable, "gubin-dns-resolver").apply { isDaemon = true } },
-        ThreadPoolExecutor.AbortPolicy(),
-    )
     private val random = SecureRandom()
-    @Volatile private var configuredDnsServer: String? = DOH_IP
+    private val httpClients = mutableMapOf<String, OkHttpClient>()
+    private val dohEndpoints = mapOf(
+        "1.1.1.1" to DohEndpoint("1.1.1.1", "cloudflare-dns.com"),
+        "8.8.8.8" to DohEndpoint("8.8.8.8", "dns.google"),
+        "9.9.9.9" to DohEndpoint("9.9.9.9", "dns.quad9.net"),
+        "77.88.8.8" to DohEndpoint("77.88.8.8", "common.dot.dns.yandex.net"),
+    )
+    private val randomDnsMediaType = "application/dns-message".toMediaType()
+    @Volatile private var configuredDnsServer: String? = "1.1.1.1"
+
+    private data class DohEndpoint(val address: String, val hostname: String)
 
     /** Set from the active engine configuration before the native proxy starts. */
     @JvmStatic
@@ -56,9 +56,12 @@ object DnsBridge {
             cache.clear()
             negativeCache.clear()
             resolverCooldown.clear()
-            inFlight.clear()
         }
     }
+
+    /** True means a selected resolver must be used; failure must not leak to system DNS. */
+    @JvmStatic
+    fun hasConfiguredResolver(): Boolean = configuredDnsServer != null
 
     @JvmStatic
     fun resolveIpv4(host: String): String? {
@@ -79,36 +82,50 @@ object DnsBridge {
             rememberFailure(normalized, now)
             return null
         }
-        val requestKey = "$resolver\u0000$normalized"
-        if (inFlight.putIfAbsent(requestKey, true) != null) return null
-        try {
-            resolverExecutor.execute {
-                try {
-                    val answer = if (resolver == DOH_IP) queryCloudflare(normalized)
-                        else queryDnsServer(normalized, resolver)
-                    if (configuredDnsServer == resolver) {
-                        if (answer == null) rememberFailure(normalized, System.currentTimeMillis())
-                        else {
-                            negativeCache.remove(normalized)
-                            rememberSuccess(normalized, answer)
-                        }
-                    }
-                } catch (e: Exception) {
-                    if (configuredDnsServer == resolver) {
-                        resolverCooldown[resolver] = System.currentTimeMillis() + RESOLVER_COOLDOWN_MS
-                        rememberFailure(normalized, System.currentTimeMillis())
-                        Log.w(TAG, "DNS lookup via $resolver failed for $normalized; native resolver will fall back", e)
-                    }
-                } finally {
-                    inFlight.remove(requestKey)
-                }
+
+        return try {
+            // This JNI callback is synchronous. Bound the request, then fail closed rather
+            // than falling through to getaddrinfo and exposing the hostname to system DNS.
+            val endpoint = dohEndpoints[resolver]
+            val answer = if (endpoint != null) queryDoh(normalized, endpoint)
+                else queryDnsServer(normalized, resolver)
+            if (configuredDnsServer != resolver) return null
+            if (answer == null) {
+                rememberFailure(normalized, System.currentTimeMillis())
+                null
+            } else {
+                negativeCache.remove(normalized)
+                rememberSuccess(normalized, answer)
+                answer
             }
-        } catch (_: RejectedExecutionException) {
-            inFlight.remove(requestKey)
-            rememberFailure(normalized, now)
+        } catch (e: Exception) {
+            if (configuredDnsServer == resolver) {
+                resolverCooldown[resolver] = System.currentTimeMillis() + RESOLVER_COOLDOWN_MS
+                rememberFailure(normalized, System.currentTimeMillis())
+                Log.w(TAG, "DNS lookup via $resolver failed for $normalized", e)
+            }
+            null
         }
-        // The callback is invoked synchronously by native code; return immediately on a cache miss.
-        return null
+    }
+
+    internal fun dohHostnameForAddress(address: String): String? = dohEndpoints[address]?.hostname
+
+    private fun clientFor(endpoint: DohEndpoint): OkHttpClient = synchronized(httpClients) {
+        httpClients.getOrPut(endpoint.hostname) {
+            val directAddress = InetAddress.getByName(endpoint.address)
+            OkHttpClient.Builder()
+                .dns(object : Dns {
+                    override fun lookup(hostname: String): List<InetAddress> =
+                        if (hostname.equals(endpoint.hostname, ignoreCase = true)) listOf(directAddress)
+                        else throw UnknownHostException("Unexpected DoH host: $hostname")
+                })
+                .protocols(listOf(Protocol.HTTP_2, Protocol.HTTP_1_1))
+                .connectTimeout(CONNECT_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+                .readTimeout(READ_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+                .writeTimeout(READ_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+                .callTimeout(CALL_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+                .build()
+        }
     }
 
     private fun rememberSuccess(host: String, address: String) {
@@ -139,7 +156,7 @@ object DnsBridge {
         val query = dnsQuery(host, id)
         val response = ByteArray(MAX_DNS_MESSAGE_BYTES)
         DatagramSocket().use { socket ->
-            socket.soTimeout = READ_TIMEOUT_MS
+            socket.soTimeout = READ_TIMEOUT_MS.toInt()
             val target = InetSocketAddress(address, 53)
             socket.connect(target)
             socket.send(DatagramPacket(query, query.size))
@@ -149,61 +166,38 @@ object DnsBridge {
         }
     }
 
-    private fun queryCloudflare(host: String): String? {
+    private fun queryDoh(host: String, endpoint: DohEndpoint): String? {
         val id = random.nextInt(65_536)
-        val query = dnsQuery(host, id)
-        val raw = Socket()
-        try {
-            raw.connect(InetSocketAddress(DOH_IP, 443), CONNECT_TIMEOUT_MS)
-            raw.soTimeout = READ_TIMEOUT_MS
-            val ssl = (SSLSocketFactory.getDefault() as SSLSocketFactory)
-                .createSocket(raw, DOH_HOST, 443, true) as SSLSocket
-            try {
-                ssl.soTimeout = READ_TIMEOUT_MS
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                    ssl.sslParameters = ssl.sslParameters.apply {
-                        serverNames = listOf(SNIHostName(DOH_HOST))
-                        endpointIdentificationAlgorithm = "HTTPS"
-                    }
-                }
-                ssl.startHandshake()
-                if (!HttpsURLConnection.getDefaultHostnameVerifier().verify(DOH_HOST, ssl.session)) {
-                    throw SSLPeerUnverifiedException("DoH TLS certificate does not match $DOH_HOST")
-                }
-
-                val head = "POST /dns-query HTTP/1.1\r\n" +
-                    "Host: $DOH_HOST\r\n" +
-                    "Accept: application/dns-message\r\n" +
-                    "Content-Type: application/dns-message\r\n" +
-                    "Content-Length: ${query.size}\r\n" +
-                    "Connection: close\r\n\r\n"
-                ssl.outputStream.apply {
-                    write(head.toByteArray(StandardCharsets.US_ASCII))
-                    write(query)
-                    flush()
-                }
-
-                val input = ssl.inputStream
-                val header = readHeaders(input) ?: throw IOException("DoH server closed before headers")
-                val status = header.lineSequence().firstOrNull()?.split(' ')?.getOrNull(1)?.toIntOrNull()
-                if (status != 200) throw IOException("DoH server returned HTTP $status")
-                val contentLength = Regex("(?im)^Content-Length:\\s*(\\d+)")
-                    .find(header)?.groupValues?.get(1)?.toIntOrNull()
-                if (contentLength != null && contentLength !in 12..MAX_DNS_MESSAGE_BYTES) {
-                    throw IOException("DoH response length is invalid")
-                }
-                val body = if (contentLength != null) readExact(input, contentLength)
-                    else readBounded(input, MAX_DNS_MESSAGE_BYTES)
-                if (contentLength != null && body.size != contentLength) {
-                    throw IOException("DoH response ended early")
-                }
-                return parseA(body, id)
-            } finally {
-                ssl.close()
+        val request = Request.Builder()
+            .url("https://${endpoint.hostname}/dns-query")
+            .header("Accept", "application/dns-message")
+            .post(dnsQuery(host, id).toRequestBody(randomDnsMediaType))
+            .build()
+        clientFor(endpoint).newCall(request).execute().use { response ->
+            if (!response.isSuccessful) throw IOException("DoH server returned HTTP ${response.code}")
+            if (response.header("Content-Type")?.substringBefore(';')?.trim()
+                    ?.equals("application/dns-message", ignoreCase = true) != true) {
+                throw IOException("DoH server returned an unexpected content type")
             }
-        } finally {
-            raw.close()
+            val body = response.body ?: throw IOException("DoH server returned an empty response")
+            if (body.contentLength() > MAX_DNS_MESSAGE_BYTES) throw IOException("DoH response is too large")
+            val bytes = body.byteStream().use { readBounded(it, MAX_DNS_MESSAGE_BYTES) }
+            if (bytes.size !in 12..MAX_DNS_MESSAGE_BYTES) throw IOException("DoH response length is invalid")
+            return parseA(bytes, id)
         }
+    }
+
+    private fun readBounded(input: InputStream, maxBytes: Int): ByteArray {
+        val output = ByteArrayOutputStream(minOf(maxBytes, 512))
+        val buffer = ByteArray(4_096)
+        while (true) {
+            val count = input.read(buffer, 0, minOf(buffer.size, maxBytes + 1 - output.size()))
+            if (count < 0) break
+            if (count == 0) continue
+            output.write(buffer, 0, count)
+            if (output.size() > maxBytes) throw IOException("DoH response is too large")
+        }
+        return output.toByteArray()
     }
 
     private fun dnsQuery(host: String, id: Int): ByteArray {
@@ -277,45 +271,4 @@ object DnsBridge {
     private fun u16(bytes: ByteArray, offset: Int): Int =
         ((bytes[offset].toInt() and 0xff) shl 8) or (bytes[offset + 1].toInt() and 0xff)
 
-    private fun readHeaders(input: InputStream): String? {
-        val bytes = ByteArrayOutputStream()
-        var matched = 0
-        while (bytes.size() < 16_384) {
-            val value = input.read()
-            if (value < 0) return null
-            bytes.write(value)
-            matched = when {
-                matched == 0 && value == 13 -> 1
-                matched == 1 && value == 10 -> 2
-                matched == 2 && value == 13 -> 3
-                matched == 3 && value == 10 -> 4
-                value == 13 -> 1
-                else -> 0
-            }
-            if (matched == 4) return bytes.toString("US-ASCII")
-        }
-        return null
-    }
-
-    private fun readExact(input: InputStream, size: Int): ByteArray {
-        val result = ByteArray(size)
-        var offset = 0
-        while (offset < size) {
-            val count = input.read(result, offset, size - offset)
-            if (count < 0) break
-            offset += count
-        }
-        return result.copyOf(offset)
-    }
-
-    private fun readBounded(input: InputStream, maxBytes: Int): ByteArray {
-        val out = ByteArrayOutputStream(minOf(maxBytes, 512))
-        val buffer = ByteArray(4096)
-        while (out.size() < maxBytes) {
-            val count = input.read(buffer, 0, minOf(buffer.size, maxBytes - out.size()))
-            if (count < 0) break
-            if (count > 0) out.write(buffer, 0, count)
-        }
-        return out.toByteArray()
-    }
 }
