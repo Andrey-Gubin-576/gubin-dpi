@@ -1,0 +1,71 @@
+name: Telegram release report
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Published release tag
+        required: true
+        default: v1.8.12
+        type: string
+      result:
+        description: Release workflow result
+        required: true
+        default: success
+        type: choice
+        options:
+          - success
+          - failure
+
+permissions:
+  contents: read
+
+jobs:
+  send-report:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send Telegram report
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: '8099036138'
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          JOB_STATUS: ${{ inputs.result }}
+          RELEASE_URL: ${{ github.server_url }}/${{ github.repository }}/releases/tag/${{ inputs.release_tag }}
+        shell: bash
+        run: |
+          if [[ -z "$TELEGRAM_BOT_TOKEN" ]]; then
+            echo "::error::Configure TELEGRAM_BOT_TOKEN as a repository Actions secret."
+            exit 1
+          fi
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          import urllib.request
+
+          tag = os.environ["RELEASE_TAG"]
+          status = os.environ["JOB_STATUS"]
+          if not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", tag):
+              raise SystemExit("Invalid release tag")
+          if status not in {"success", "failure"}:
+              raise SystemExit("Invalid workflow result")
+
+          payload = {
+              "chat_id": os.environ["TELEGRAM_CHAT_ID"],
+              "text": (
+                  f"gubin-dpi {tag} release report: {status}.\n"
+                  f"{os.environ['RELEASE_URL']}"
+              ),
+              "disable_web_page_preview": True,
+          }
+          request = urllib.request.Request(
+              f"https://api.telegram.org/bot{os.environ['TELEGRAM_BOT_TOKEN']}/sendMessage",
+              data=json.dumps(payload).encode("utf-8"),
+              headers={"Content-Type": "application/json"},
+              method="POST",
+          )
+          with urllib.request.urlopen(request, timeout=20) as response:
+              if response.status != 200:
+                  raise SystemExit("Telegram API returned a non-200 response")
+          print("Telegram release report sent.")
+          PY
